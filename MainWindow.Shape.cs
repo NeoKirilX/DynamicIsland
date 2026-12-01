@@ -35,10 +35,11 @@ public partial class MainWindow
 
     readonly Spring _width = new(34), _height = new(34), _radius = new(17);
     readonly Spring _scale = new(1, 320, 20), _offsetY = new(0, 260, 26), _leanX = new(0);
+    readonly Spring _leanExpandLeft = new(0), _leanExpandRight = new(0);
     readonly Spring _userScale = new(Settings.Scale / 100.0, 240, 26), _topGap = new(Settings.Gap, 240, 26);
     readonly Spring _bubbleSplit = new(0), _bubbleScale = new(1, 320, 20);
     readonly Spring _lyricSnapX = new(0, 200, 28), _lyricSnapY = new(0, 200, 28);
-    readonly Spring _bubbleRecord = new(0, 260, 24), _bubbleTimer = new(0, 260, 24), _bubbleShelf = new(0, 260, 24), _shelfBubbleWidth = new(ShelfBubbleWidth, 260, 24), _timerBubbleWidth = new(TimerBubbleWidth, 260, 24), _recordBubbleWidth = new(RecordBubbleWidth, 260, 24);
+    readonly Spring _bubbleRecord = new(0, 260, 24), _bubbleTimer = new(0, 260, 24), _bubbleShelf = new(0, 260, 24), _bubbleUpdate = new(0, 260, 24), _shelfBubbleWidth = new(ShelfBubbleWidth, 260, 24), _timerBubbleWidth = new(TimerBubbleWidth, 260, 24), _recordBubbleWidth = new(RecordBubbleWidth, 260, 24);
     readonly Spring _pullHandleAlpha = new(0, 680, 52), _pullHandleWidth = new(PullHandleHiddenWidth, 500, 38), _pullHandleHeight = new(PullHandleHiddenHeight, 500, 38);
     readonly Spring _pullHandleOffsetY = new(PullHandleHiddenOffsetY, 500, 38), _pullHandleDriftX = new(0, 500, 38);
     readonly BlurEffect _motionBlur = new() { Radius = 0, RenderingBias = RenderingBias.Performance };
@@ -57,30 +58,32 @@ public partial class MainWindow
         bool compact = shape.Height < CompactMaxHeight;
         double pull = RubberBand(_pull, MaxPull);
         bool dragging = _grab is Grab.Pull or Grab.Lean;
-        _width.Target = shape.Width + pull * PullWidening;
+        bool leaning = _grab == Grab.Lean && IsMediaActive;
+
+        double lean = 0, expandLeft = 0, expandRight = 0;
+        if (leaning)
+        {
+            double rawLean = _leanDrag;
+            if (Settings.IslandAlign == IslandAlign.Right && rawLean > 0) rawLean = 0;
+            else if (Settings.IslandAlign == IslandAlign.Left && rawLean < 0) rawLean = 0;
+
+            double absLean = Math.Abs(rawLean);
+            double leanRubber = (absLean * MaxLean) / (absLean + MaxLean);
+            lean = Math.Sign(rawLean) * leanRubber;
+
+            double excess = Math.Max(Math.Abs(_leanDrag) - DragThreshold, 0);
+            double pocket = excess > 0 ? 30 + Math.Clamp(excess * 0.8, 0, 24) : 0;
+            if (_leanDrag > DragThreshold) expandRight = pocket;
+            else if (_leanDrag < -DragThreshold) expandLeft = pocket;
+        }
+
+        _leanX.Target = lean;
+        _leanExpandLeft.Target = expandLeft;
+        _leanExpandRight.Target = expandRight;
+        _width.Target = shape.Width + pull * PullWidening + expandLeft + expandRight;
         _height.Target = shape.Height + pull;
         _radius.Target = shape.Radius + pull * PullRounding;
 
-        double lean = 0;
-        if (_grab == Grab.Lean && IsMediaActive)
-        {
-            double rawLean = _leanDrag;
-            if (Settings.IslandAlign == IslandAlign.Right)
-            {
-                // Can't move right past the right resting anchor
-                if (rawLean > 0) rawLean = 0;
-            }
-            else if (Settings.IslandAlign == IslandAlign.Left)
-            {
-                // Can't move left past the left resting anchor
-                if (rawLean < 0) rawLean = 0;
-            }
-
-            double absLean = Math.Abs(rawLean);
-            double leanRubber = (absLean * 44.0) / (absLean + 44.0);
-            lean = Math.Sign(rawLean) * leanRubber;
-        }
-        _leanX.Target = lean;
         if (MediaSpots.TryGetValue(_view, out MediaSpot spot))
         {
             _coverTop.Target = spot.CoverTop + pull / 2;
@@ -93,7 +96,7 @@ public partial class MainWindow
         _topGap.Target = Settings.Notch ? 0 : Settings.Gap;
         _offsetY.Target = (_hiddenByFullscreen || _sentAway) && !_ringing ? -(shape.Height + OffscreenMargin + Settings.Gap * 100.0 / Settings.Scale) : 0;
         _scale.Target = dragging ? 1 : _pressed ? (compact ? PressedScale : PressedOpenScale) : 1;
-        _bubbleScale.Target = _bubblePressed ? PressedScale : _bubbleHovered ? HoverScale : 1;
+        _bubbleScale.Target = _bubblePressed ? PressedScale : 1;
         StartShapeLoop();
     }
 
@@ -199,7 +202,8 @@ public partial class MainWindow
     {
         bool record = _obs.Recording && _view != View.Record;
         bool timer = _countdown.IsActive && _view != View.Timer, shelf = _shelf.Items.Count > 0;
-        bool split = compact && (record || timer || shelf);
+        bool update = _updateBadgeAvailable && _view != View.Update;
+        bool split = compact && (record || timer || shelf || update);
         _bubbleSplit.Target = split ? 1 : 0;
         if (compact) _bubbleSplit.Tune(140, 17);
         else _bubbleSplit.Tune(300, 30);
@@ -208,6 +212,7 @@ public partial class MainWindow
         _bubbleRecord.Target = record ? 1 : 0;
         _bubbleTimer.Target = timer ? 1 : 0;
         _bubbleShelf.Target = shelf ? 1 : 0;
+        _bubbleUpdate.Target = update ? 1 : 0;
         if (timer) _timerBubbleWidth.Target = _countdown.Remaining.TotalHours >= 1 ? 98 : TimerBubbleWidth;
         if (shelf) _shelfBubbleWidth.Target = MeasureShelfBubble();
         if (_bubbleSplit.Value >= BarelyVisible) return;
@@ -215,6 +220,7 @@ public partial class MainWindow
         _bubbleRecord.Snap(_bubbleRecord.Target);
         _bubbleTimer.Snap(_bubbleTimer.Target);
         _bubbleShelf.Snap(_bubbleShelf.Target);
+        _bubbleUpdate.Snap(_bubbleUpdate.Target);
         _timerBubbleWidth.Snap(_timerBubbleWidth.Target);
         _shelfBubbleWidth.Snap(_shelfBubbleWidth.Target);
     }
@@ -226,6 +232,8 @@ public partial class MainWindow
         (double stiffness, double damping) = tight ? (900.0, 60.0) : (300.0, 21.0);
         _width.Tune(stiffness, damping);
         _height.Tune(stiffness, damping);
+        _leanExpandLeft.Tune(stiffness, damping);
+        _leanExpandRight.Tune(stiffness, damping);
         foreach (Spring spring in _spotSprings) spring.Tune(stiffness, damping);
         _radius.Tune(tight ? 900 : 300, tight ? 60 : 30);
         _leanX.Tune(tight ? 900 : 230, tight ? 60 : 15);
@@ -243,14 +251,17 @@ public partial class MainWindow
     {
         bool moving = false;
         foreach (Spring spring in _springs) moving |= spring.Advance(dt);
-        moving |= Body.Advance(dt);
+        bool rimMoving = Body.Advance(dt);
         if (_userScale.Moving && Settings.IslandAlign != IslandAlign.Center)
         {
             RepositionWindow();
         }
-        ApplyShape();
-        if (!moving) EndMorph();
-        return moving || IsLyricSettling || Body.IsRimActive;
+        if (moving || IsLyricSettling || _clipRect.IsEmpty)
+        {
+            ApplyShape();
+            if (!moving) EndMorph();
+        }
+        return moving || IsLyricSettling || rimMoving;
     }
 
     void ApplyShape()
@@ -280,6 +291,11 @@ public partial class MainWindow
 
         FitMediaViews(w, h);
         if (_morphing) FitViews(w, h);
+        else if (_view is View.Idle or View.Timer or View.Record)
+        {
+            double extra = Settings.Notch ? BubbleExtraWidth() : 0;
+            OffsetOf(_views[_view]).X = extra > 0 ? (Settings.IslandAlign == IslandAlign.Right ? extra / 2 : -extra / 2) : 0;
+        }
         ApplyMotionBlur();
         ApplyShelfScroll();
         ApplyLookScroll();
@@ -291,7 +307,8 @@ public partial class MainWindow
         RootSize.ScaleX = RootSize.ScaleY = size;
         RootMove.X = alignOffsetX;
         RootMove.Y = _offsetY.Value + _topGap.Value / size;
-        RootLean.X = Math.Round(_leanX.Value * size * dpi) / (size * dpi);
+        double leanShift = _leanX.Value + (Settings.IslandAlign == IslandAlign.Center ? (_leanExpandRight.Value - _leanExpandLeft.Value) * 0.5 : 0);
+        RootLean.X = Math.Round(leanShift * size * dpi) / (size * dpi);
         SharpenLyricCache(dpi);
 
         PlaceCoverAndBars(pill);
@@ -318,8 +335,33 @@ public partial class MainWindow
 
     void PlaceGestureHints(Rect pill)
     {
-        LeanRightHint.Opacity = 0;
-        LeanLeftHint.Opacity = 0;
+        bool leaning = _grab == Grab.Lean && IsMediaActive;
+        double extra = (_view == View.Media && Settings.Notch) ? BubbleExtraWidth() : 0;
+        bool splitLeft = Settings.IslandAlign == IslandAlign.Right;
+        double extraLeft = splitLeft ? extra : 0, extraRight = splitLeft ? 0 : extra;
+        bool invert = Settings.InvertMediaGesture;
+
+        // Hint for drag RIGHT: sits inside the dedicated _leanExpandRight pocket on the right side
+        double rightPocket = _view == View.Media ? _leanExpandRight.Value : 0;
+        double rightProgress = Math.Clamp(rightPocket / 30.0, 0, 1);
+        bool rightReady = leaning && _leanDrag >= LeanToSkip;
+        LeanRightHint.Opacity = rightPocket > 5 ? rightProgress : 0;
+        LeanRightScale.ScaleX = LeanRightScale.ScaleY = rightReady ? 1.12 : 0.72 + 0.30 * rightProgress;
+        LeanRightMove.X = pill.Right - extraRight - LeanRightHint.Width - 6;
+        LeanRightMove.Y = (pill.Height - LeanRightHint.Height) / 2;
+        LeanRightIcon.Kind = invert ? Glyph.Chevron : Glyph.Back;
+        LeanRightIcon.Fill = rightReady ? _accentBrush : Brushes.White;
+
+        // Hint for drag LEFT: sits inside the dedicated _leanExpandLeft pocket on the left side
+        double leftPocket = _view == View.Media ? _leanExpandLeft.Value : 0;
+        double leftProgress = Math.Clamp(leftPocket / 30.0, 0, 1);
+        bool leftReady = leaning && -_leanDrag >= LeanToSkip;
+        LeanLeftHint.Opacity = leftPocket > 5 ? leftProgress : 0;
+        LeanLeftScale.ScaleX = LeanLeftScale.ScaleY = leftReady ? 1.12 : 0.72 + 0.30 * leftProgress;
+        LeanLeftMove.X = pill.Left + extraLeft + 6;
+        LeanLeftMove.Y = (pill.Height - LeanLeftHint.Height) / 2;
+        LeanLeftIcon.Kind = invert ? Glyph.Back : Glyph.Chevron;
+        LeanLeftIcon.Fill = leftReady ? _accentBrush : Brushes.White;
 
         double handleAlpha = Math.Clamp(_pullHandleAlpha.Value, 0, 1);
         bool showHandle = pill.Height < CompactMaxHeight && _grab == Grab.Pull && handleAlpha > PullHandleVisibleEpsilon;
@@ -417,15 +459,19 @@ public partial class MainWindow
     {
         double split = _bubbleSplit.Value, bubble = Math.Max(_bubbleScale.Value, MinScale);
         double record = Math.Max(_bubbleRecord.Value, 0), timer = Math.Max(_bubbleTimer.Value, 0), shelf = Math.Max(_bubbleShelf.Value, 0);
-        double seams = record * timer + timer * shelf + record * shelf * (1 - Math.Clamp(timer, 0, 1));
+        double update = Math.Max(_bubbleUpdate.Value, 0);
+        double seams = record * timer + timer * shelf + record * shelf * (1 - Math.Clamp(timer, 0, 1)) + (record > 0 || timer > 0 || shelf > 0 ? update : 0);
         double recordWidth = _recordBubbleWidth.Value;
         double timerWidth = _timerBubbleWidth.Value;
-        double wide = Math.Max(recordWidth * record + timerWidth * timer + _shelfBubbleWidth.Value * shelf - BubbleOverlap * seams, Bubble.Height);
-        bool hasBubble = (_obs.Recording && _view != View.Record) || (_countdown.IsActive && _view != View.Timer) || (_shelf.Items.Count > 0);
+        double updateWidth = 56;
+        double wide = Math.Max(recordWidth * record + timerWidth * timer + _shelfBubbleWidth.Value * shelf + updateWidth * update - BubbleOverlap * seams, Bubble.Height);
+        bool hasBubble = (_obs.Recording && _view != View.Record) || (_countdown.IsActive && _view != View.Timer) || (_shelf.Items.Count > 0) || (_updateBadgeAvailable && _view != View.Update);
         bool apart = split > BubbleVisibleSplit;
         bool showBubble = hasBubble && apart;
         Bubble.SetVisible(showBubble);
         Bubble.Width = wide;
+        BubbleBody.Opacity = Math.Clamp(split * 4 - 3, 0, 1);
+        Bubble.IsHitTestVisible = split > BubbleClickableSplit;
         BubbleRecord.Width = Math.Max(recordWidth - 2, 0);
         BubbleTimer.Width = Math.Max(timerWidth - 2, 0);
         BubbleRecord.Opacity = Math.Clamp(record * 2 - 1, 0, 1);
@@ -434,20 +480,19 @@ public partial class MainWindow
         BubbleShelf.Opacity = Math.Clamp(shelf * 2 - 1, 0, 1);
         BubbleShelf.Margin = new Thickness(0, 0, ShelfBubblePadding + (ShelfBubblePaddingWithTimer - ShelfBubblePadding) * Math.Clamp(Math.Max(timer, record), 0, 1), 0);
 
+        BubbleUpdate.SetVisible(update > 0.02);
+        BubbleUpdate.Opacity = Math.Clamp(update * 2 - 1, 0, 1);
+        BubbleUpdate.Width = updateWidth;
+        double prevWidth = (recordWidth - BubbleOverlap) * record + (timerWidth - BubbleOverlap) * timer;
+        BubbleUpdate.Margin = new Thickness(prevWidth, 0, 0, 0);
+
         bool splitLeft = Settings.IslandAlign == IslandAlign.Right;
 
         if (Settings.Notch)
         {
-            if (splitLeft)
-            {
-                BubbleMove.X = pill.Left + 8;
-            }
-            else
-            {
-                double baseW = _view == View.Media ? (_compactMediaWidth + BubbleExtraWidth()) : pill.Width;
-                double restingRight = (HostWidth + baseW) / 2;
-                BubbleMove.X = restingRight - wide - 8;
-            }
+            BubbleMove.X = splitLeft
+                ? -(pill.Width - wide) / 2 + 8
+                : (pill.Width - wide) / 2 - 8;
             BubbleMove.Y = (pill.Height - Bubble.Height) / 2;
 
             // One solid island in Notch mode
@@ -456,20 +501,16 @@ public partial class MainWindow
         }
         else
         {
-            double tuck = Math.Max(r - Bubble.Height / 2, 0) * BubbleTuckFactor * (1 - Math.Clamp(split, 0, 1)) * scale;
-            Rect bubbleRect;
-            if (splitLeft)
-            {
-                BubbleMove.X = -(pill.Width * scale - wide) / 2 - (BubbleGap + wide) * split + tuck;
-                double past = ((BubbleGap + wide) * split - wide - tuck) / scale;
-                bubbleRect = new Rect(pill.Left - past - wide * bubble / scale, (pill.Height - Bubble.Height * bubble / scale) / 2, wide * bubble / scale, Bubble.Height * bubble / scale);
-            }
-            else
-            {
-                BubbleMove.X = (pill.Width * scale - wide) / 2 + (BubbleGap + wide) * split - tuck;
-                double past = ((BubbleGap + wide) * split - wide - tuck) / scale;
-                bubbleRect = new Rect(pill.Right + past, (pill.Height - Bubble.Height * bubble / scale) / 2, wide * bubble / scale, Bubble.Height * bubble / scale);
-            }
+            double tuck = Math.Max(r - Bubble.Height / 2, 0) * BubbleTuckFactor * (1 - Math.Clamp(split, 0, 1));
+            double moveX = splitLeft
+                ? -(pill.Width - wide) / 2 - (BubbleGap + wide) * split + tuck
+                : (pill.Width - wide) / 2 + (BubbleGap + wide) * split - tuck;
+            BubbleMove.X = moveX;
+            BubbleMove.Y = (pill.Height - Bubble.Height * bubble) / 2;
+
+            double bubbleLeft = (HostWidth - wide) / 2 + moveX;
+            double bubbleTop = (pill.Height - Bubble.Height * bubble) / 2;
+            var bubbleRect = new Rect(bubbleLeft, bubbleTop, wide * bubble, Bubble.Height * bubble);
             Body.SetShape(pill, r, apart && hasBubble ? bubbleRect : Rect.Empty);
             BubbleScale.ScaleX = BubbleScale.ScaleY = bubble;
         }

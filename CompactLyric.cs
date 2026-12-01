@@ -260,5 +260,5 @@ public sealed class CompactLyric : FrameworkElement
 
     FormattedText Format(string text, Brush fill) => new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
         new Typeface((FontFamily)GetValue(TextElement.FontFamilyProperty), FontStyles.Normal, FontWeights.Medium, FontStretches.Normal),
-        FontSize, fill, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        FontSize * Math.Clamp(Settings.TextScale / 100.0, 0.75, 1.30), fill, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 }

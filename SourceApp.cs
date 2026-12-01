@@ -106,9 +106,47 @@ static class SourceApp
         return shell.NameSpace(AppsFolder)?.ParseName(appId);
     }
 
+    static readonly Dictionary<string, string> KnownPlayers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["spotify"] = "Spotify",
+        ["yandex"] = "Яндекс Музыка",
+        ["yandexmusic"] = "Яндекс Музыка",
+        ["vkmusic"] = "VK Музыка",
+        ["applemusic"] = "Apple Music",
+        ["itunes"] = "iTunes",
+        ["tidal"] = "TIDAL",
+        ["deezer"] = "Deezer",
+        ["soundcloud"] = "SoundCloud",
+        ["aimp"] = "AIMP",
+        ["foobar2000"] = "foobar2000",
+        ["musicbee"] = "MusicBee",
+        ["winamp"] = "Winamp",
+        ["vlc"] = "VLC",
+        ["potplayer"] = "PotPlayer",
+        ["potplayermini64"] = "PotPlayer",
+        ["mpc-hc64"] = "MPC-HC",
+        ["mpc-be64"] = "MPC-BE",
+        ["mpv"] = "mpv",
+        ["chrome"] = "Chrome",
+        ["msedge"] = "Edge",
+        ["firefox"] = "Firefox",
+        ["brave"] = "Brave",
+        ["opera"] = "Opera",
+        ["vivaldi"] = "Vivaldi",
+        ["yandexbrowser"] = "Яндекс Браузер",
+        ["telegram"] = "Telegram",
+        ["ayugram"] = "AyuGram",
+        ["discord"] = "Discord",
+    };
+
     static string ResolveName(string appId)
     {
         if (appId.Length == 0) return "";
+        string stem = appId.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(appId) : appId;
+        foreach (var kv in KnownPlayers)
+        {
+            if (stem.Contains(kv.Key, StringComparison.OrdinalIgnoreCase)) return kv.Value;
+        }
         try
         {
             if (StartMenuEntry(appId)?.Name is string name && name.Length > 0) return name;

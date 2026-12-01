@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build-windows:
     runs-on: windows-latest
     env:
       TAG: ${{ github.ref_name }}
@@ -19,7 +19,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Publish
+      - name: Publish Windows
         shell: pwsh
         run: >
           dotnet publish -c Release -r win-x64 --self-contained true
@@ -28,19 +28,98 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           -p:DebugType=none
           -p:Version=$($env:TAG.TrimStart('v'))
-          -o out
+          -o out-win
 
-      - name: Create release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: out-win/DynamicIsland.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: linux
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish Linux
         run: |
-          git fetch origin "+refs/tags/${env:TAG}:refs/tags/${env:TAG}"
-          $notes = @()
-          if ((git cat-file -t $env:TAG) -eq 'tag') { $notes = @(git tag -l --format='%(contents)' $env:TAG) }
-          if ("$notes".Trim()) {
-            $notes | Set-Content notes.md -Encoding utf8
-            gh release create $env:TAG out/DynamicIsland.exe --title "Dynamic Island $env:TAG" --notes-file notes.md
-          } else {
-            gh release create $env:TAG out/DynamicIsland.exe --title "Dynamic Island $env:TAG" --generate-notes
-          }
+          VERSION="${TAG#v}"
+          dotnet publish -c Release -r linux-x64 --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none \
+            -p:Version="$VERSION" \
+            -o out-linux
+
+      - name: Package AppImage
+        run: |
+          mkdir -p AppDir/usr/bin
+          cp -r out-linux/* AppDir/usr/bin/
+          chmod +x AppDir/usr/bin/DynamicIsland
+
+          cat << 'EOF' > AppDir/AppRun
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/DynamicIsland" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+
+          cat << 'EOF' > AppDir/dynamic-island.desktop
+          [Desktop Entry]
+          Name=Dynamic Island
+          Exec=DynamicIsland
+          Icon=dynamic-island
+          Type=Application
+          Categories=Utility;AudioVideo;
+          EOF
+
+          # Minimal 1x1 PNG icon fallback if no icon exists
+          printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82' > AppDir/dynamic-island.png
+
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir DynamicIsland.AppImage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: DynamicIsland.AppImage
+
+  release:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-exe
+          path: artifacts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-appimage
+          path: artifacts
+
+      - name: Create Release
+        run: |
+          NOTES=$(git tag -l --format='%(contents)' "$TAG")
+          if [ -n "$NOTES" ]; then
+            printf '%s\n' "$NOTES" > notes.md
+            gh release create "$TAG" artifacts/DynamicIsland.exe artifacts/DynamicIsland.AppImage --title "Dynamic Island $TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" artifacts/DynamicIsland.exe artifacts/DynamicIsland.AppImage --title "Dynamic Island $TAG" --generate-notes
+          fi

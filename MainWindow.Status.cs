@@ -28,6 +28,7 @@ public partial class MainWindow
     int _headsetCharge = Headset.Unknown;
     Guid _headsetId;
     bool? _doNotDisturb;
+    DateTime _lastAudioSwitchAt = DateTime.MinValue;
 
     int _clockGlowHour = -1;
 
@@ -72,6 +73,7 @@ public partial class MainWindow
         if (_audio.TryTakeSwitch(out AudioService.Output device))
         {
             _lastVolume = VolumeUnknown;
+            _lastAudioSwitchAt = DateTime.UtcNow;
             ReadHeadset(device, true);
         }
         bool first = _lastVolume < 0;
@@ -176,7 +178,7 @@ public partial class MainWindow
 
     void PollSystemStats()
     {
-        bool visible = Settings.SystemStats || _view == View.IdleBig;
+        bool visible = Settings.SystemStats;
         InfoCpuRow.SetVisible(visible);
         InfoRamRow.SetVisible(visible);
         Native.TryGetMemory(out int ram, out double usedGb, out double totalGb, out double swapUsedGb, out double swapTotalGb);
@@ -233,7 +235,7 @@ public partial class MainWindow
         {
             if (announce && known)
                 ShowHeadset(name, HeadsetModel(device), level, low);
-            else if (announce)
+            else if (announce && (DateTime.UtcNow - _lastDeviceArrivalNotify).TotalSeconds > 1.5)
                 Notify(icon, Brushes.White, device.Kind.Length > 0 ? device.Kind : "Аудиоустройство", name);
             else if (known && (Passed(HeadsetLowPercent) || Passed(HeadsetCriticalPercent)))
                 ShowHeadset(name, HeadsetModel(device), level, true);

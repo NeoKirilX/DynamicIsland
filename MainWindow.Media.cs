@@ -80,8 +80,67 @@ public partial class MainWindow
 
         if (turned || (newTrack && _media.IsPlaying)) ShowTransient(View.Toast, ToastSeconds);
         TrackLyrics();
+        SyncPlayerSessions();
         UpdateView();
         UpdateLyric();
+    }
+
+    void SyncPlayerSessions()
+    {
+        var sessions = _media.GetSessionsInfo();
+        PlayerSessionsRow.Children.Clear();
+        if (sessions.Count < 2)
+        {
+            PlayerSessionsRow.Visibility = Visibility.Collapsed;
+            return;
+        }
+        PlayerSessionsRow.Visibility = Visibility.Visible;
+        foreach (var s in sessions.Take(4))
+        {
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(6, 2, 6, 2),
+                Margin = new Thickness(2, 0, 2, 0),
+                Background = new SolidColorBrush(Color.FromArgb(s.IsActive ? (byte)0x38 : (byte)0x18, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(s.IsActive ? (byte)0x55 : (byte)0x20, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(0.8),
+                Cursor = Cursors.Hand,
+            };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var toggleBtn = new Button
+            {
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(2, 0, 4, 0),
+                Cursor = Cursors.Hand,
+                Focusable = false,
+                Content = new System.Windows.Shapes.Ellipse
+                {
+                    Width = 6,
+                    Height = 6,
+                    Fill = s.IsPlaying ? _green : _dim,
+                },
+                ToolTip = s.IsPlaying ? "Пауза" : "Играть",
+            };
+            string appId = s.AppId;
+            toggleBtn.Click += (_, e) => { e.Handled = true; _media.TogglePlaySession(appId); };
+            var label = new TextBlock
+            {
+                Text = s.Name,
+                FontSize = 10,
+                FontWeight = s.IsActive ? FontWeights.SemiBold : FontWeights.Normal,
+                Foreground = s.IsActive ? Brushes.White : _dim,
+                VerticalAlignment = VerticalAlignment.Center,
+                MaxWidth = 76,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            row.Children.Add(toggleBtn);
+            row.Children.Add(label);
+            chip.Child = row;
+            chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; _media.ActivateSession(appId); };
+            PlayerSessionsRow.Children.Add(chip);
+        }
     }
 
     static void SwapIcons(FrameworkElement leave, FrameworkElement enter, bool animate)
@@ -263,18 +322,34 @@ public partial class MainWindow
         return moving;
     }
 
+    double _lastFitW = -1, _lastFitH = -1, _lastFitExtraL = -1, _lastFitExtraR = -1, _lastFitLeanL = -1, _lastFitLeanR = -1;
+
     void FitMediaViews(double w, double h)
     {
         if (_view == View.Media)
         {
-            MediaView.Width = w;
-            MediaView.Height = Math.Max(h, PillShapes[View.Media].Height);
             bool splitLeft = Settings.IslandAlign == IslandAlign.Right;
             double extra = Settings.Notch ? BubbleExtraWidth() : 0;
             double extraLeft = splitLeft ? extra : 0;
             double extraRight = splitLeft ? 0 : extra;
-            LyricBox.Margin = new Thickness(36 + extraLeft, 0, 41 + extraRight, 0);
-            CentreLyrics();
+            double leanL = _leanExpandLeft.Value;
+            double leanR = _leanExpandRight.Value;
+
+            if (w != _lastFitW || h != _lastFitH || extraLeft != _lastFitExtraL || extraRight != _lastFitExtraR
+                || leanL != _lastFitLeanL || leanR != _lastFitLeanR)
+            {
+                _lastFitW = w;
+                _lastFitH = h;
+                _lastFitExtraL = extraLeft;
+                _lastFitExtraR = extraRight;
+                _lastFitLeanL = leanL;
+                _lastFitLeanR = leanR;
+
+                MediaView.Width = w;
+                MediaView.Height = Math.Max(h, PillShapes[View.Media].Height);
+                LyricBox.Margin = new Thickness(36 + extraLeft + leanL, 0, 41 + extraRight + leanR, 0);
+                CentreLyrics();
+            }
         }
         if (_view != View.MediaBig) return;
 
@@ -296,24 +371,26 @@ public partial class MainWindow
         double bubbleExtra = (_view == View.Media && Settings.Notch) ? BubbleExtraWidth() : 0;
         double extraLeft = splitLeft ? bubbleExtra : 0;
         double extraRight = splitLeft ? 0 : bubbleExtra;
+        double leanL = _view == View.Media ? _leanExpandLeft.Value : 0;
+        double leanR = _view == View.Media ? _leanExpandRight.Value : 0;
 
-        double baseW = _view == View.Media ? (_compactMediaWidth + bubbleExtra) : pill.Width;
-        double baseLeft = (HostWidth - baseW) / 2;
-        double baseRight = (HostWidth + baseW) / 2;
+        double baseW = pill.Width;
+        double baseLeft = pill.Left;
+        double baseRight = pill.Right;
 
         double art = Math.Max(_coverSize.Value, 1), back = art * (1 - _coverScale.Value) / 2;
         ArtSize.ScaleX = ArtSize.ScaleY = Math.Max(art * _coverScale.Value, 1) / FullCoverSize;
-        ArtMove.X = baseLeft + extraLeft + _coverLeft.Value + _coverSnapX.Value + back;
+        ArtMove.X = baseLeft + extraLeft + leanL + _coverLeft.Value + _coverSnapX.Value + back;
         ArtMove.Y = _coverTop.Value + _coverSnapY.Value + back;
 
-        ArtRingMove.X = baseLeft + extraLeft + _coverLeft.Value + _coverSnapX.Value + (art - ArtRing.Width) / 2;
+        ArtRingMove.X = baseLeft + extraLeft + leanL + _coverLeft.Value + _coverSnapX.Value + (art - ArtRing.Width) / 2;
         ArtRingMove.Y = _coverTop.Value + _coverSnapY.Value + (art - ArtRing.Height) / 2;
         UpdateArtRingOpacity(art);
 
         double glowAlpha = Math.Clamp(_barsOpen.Value, 0, 1) * 0.34 * (_cover != null ? _coverScale.Value : 0);
         ArtGlow.Opacity = glowAlpha;
         ArtGlowScale.ScaleX = ArtGlowScale.ScaleY = Math.Max(_coverScale.Value, 0.5);
-        ArtGlowMove.X = baseLeft + extraLeft + _coverLeft.Value + (art - ArtGlow.Width) / 2;
+        ArtGlowMove.X = baseLeft + extraLeft + leanL + _coverLeft.Value + (art - ArtGlow.Width) / 2;
         ArtGlowMove.Y = _coverTop.Value + (art - ArtGlow.Height) / 2 + 4;
 
         double eqW = Math.Max(_barsWidth.Value, 1), eqH = Math.Max(_barsHeight.Value, 1);
@@ -323,11 +400,11 @@ public partial class MainWindow
         Eq.Few = Settings.CompactEqBars;
         Eq.Bars = Settings.EqBars;
         Eq.Dots = _barsOpen.Value < 0.5 ? Settings.CompactEqDots : Settings.Dots;
-        double eqAlpha = _barsOpen.Value < 0.5 
-            ? (Settings.CompactEqualizer ? 1.0 : 0.0) 
+        double eqAlpha = _barsOpen.Value < 0.5
+            ? (Settings.CompactEqualizer ? 1.0 : 0.0)
             : (Settings.MiniEqualizer ? 1.0 : 0.0);
         Eq.Opacity = eqAlpha;
-        EqMove.X = baseRight - extraRight - _barsRight.Value - eqW;
+        EqMove.X = baseRight - extraRight - leanR - _barsRight.Value - eqW;
         EqMove.Y = _barsCenterY.Value - eqH / 2;
     }
 

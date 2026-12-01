@@ -32,21 +32,21 @@ public partial class MainWindow : Window
         [View.Toast] = new(340, 68, 30),
         [View.Notice] = new(320, 64, 29),
         [View.MediaBig] = new(380, PlayerHeight, 40),
-        [View.IdleBig] = new(320, 124, 38),
+        [View.IdleBig] = new(320, 164, 38),
         [View.TimerBig] = new(368, 96, 32),
         [View.TimerSet] = new(320, 220, 38),
         [View.RecordBig] = new(370, 96, 32),
         [View.RecordSet] = new(320, 92, 40),
-        [View.Menu] = new(300, 390, 34),
-        [View.Settings] = new(332, 410, 34),
-        [View.Look] = new(352, LookHeight, 34),
+        [View.Menu] = new(316, 390, 34),
+        [View.Settings] = new(386, 410, 34),
+        [View.Look] = new(436, LookHeight, 34),
         [View.Shelf] = new(380, 136, 34),
         [View.Weather] = new(340, 190, 34),
         [View.Place] = new(320, 200, 34),
-        [View.Qr] = new(330, 220, 34),
+        [View.Qr] = new(430, 220, 34),
         [View.Update] = new(320, 150, 34),
-        [View.Lyrics] = new(352, 380, 34),
-        [View.Notifications] = new(352, 430, 34),
+        [View.Lyrics] = new(416, 380, 34),
+        [View.Notifications] = new(416, 430, 34),
         [View.Loading] = new(118, 34, 17),
     };
 
@@ -74,7 +74,7 @@ public partial class MainWindow : Window
     const double CompactMaxHeight = 40;
     const double BarelyVisible = 0.05;
     const double IntroScale = 0.3, IntroOffset = -50;
-    const int FullscreenCheckTicks = 5, ClockUpdateTicks = 10, HeadsetReadTicks = 300;
+    const int FullscreenCheckTicks = 5, ClockUpdateTicks = 10, HeadsetReadTicks = 300, UpdateCheckTicks = 12000;
     static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(100);
     static readonly TimeSpan PausedMediaLinger = TimeSpan.FromSeconds(30);
     static readonly TimeSpan CollapseDelay = TimeSpan.FromMilliseconds(550);
@@ -100,7 +100,8 @@ public partial class MainWindow : Window
     View? _transientView;
     Panel _panel;
     DateTime _panelOpenedAt = DateTime.MinValue;
-    bool _hovered, _pressed, _hiddenByFullscreen, _sentAway;
+    bool _hovered, _pressed, _hiddenByFullscreen, _sentAway, _updateBadgeAvailable;
+    Version? _notifiedUpdateVersion;
     IntPtr _hwnd;
     int _ticks;
 
@@ -157,8 +158,8 @@ public partial class MainWindow : Window
         _spotSprings = [_coverLeft, _coverTop, _coverSize, _barsRight, _barsCenterY, _barsWidth, _barsHeight, _barsOpen];
         _springs =
         [
-            _width, _height, _radius, _scale, _offsetY, _userScale, _topGap, _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _shelfBubbleWidth, _timerBubbleWidth, _recordBubbleWidth,
-            _shelfScroll, _lookScroll, _settingsScroll, _updateNotesScroll, _volumeOvershoot, _leanX, _coverScale, _coverSnapX, _coverSnapY, _lyricSnapX, _lyricSnapY,
+            _width, _height, _radius, _scale, _offsetY, _userScale, _topGap, _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _bubbleUpdate, _shelfBubbleWidth, _timerBubbleWidth, _recordBubbleWidth,
+            _shelfScroll, _lookScroll, _settingsScroll, _updateNotesScroll, _volumeOvershoot, _leanX, _leanExpandLeft, _leanExpandRight, _coverScale, _coverSnapX, _coverSnapY, _lyricSnapX, _lyricSnapY,
             _pullHandleAlpha, _pullHandleWidth, _pullHandleHeight, _pullHandleOffsetY, _pullHandleDriftX, .. _spotSprings,
         ];
         _timerTint = new SolidColorBrush(_orange.Color);
@@ -205,6 +206,8 @@ public partial class MainWindow : Window
 
         PrepareViews();
         PrepareWeatherHours();
+        InitLanguageMenu();
+        ApplyLocalization();
         ApplyTimerTint();
         ApplyRecordTint();
         TuneDragSprings(false);
@@ -273,6 +276,7 @@ public partial class MainWindow : Window
     {
         base.OnDpiChanged(oldDpi, newDpi);
         ApplyShape();
+        ScheduleDisplayRelayout();
     }
 
     static string? Argument(string name)
@@ -327,7 +331,9 @@ public partial class MainWindow : Window
                 }
 
                 // If device arrival fired (e.g. USB flash drive with RAW/unassigned partitions), but no standard drive letter appeared:
-                if (!foundNewLetter && (DateTime.UtcNow - _lastDeviceArrivalNotify).TotalSeconds > 2.0)
+                // Skip if an audio device just switched (headset/mic/speakers trigger DBT_DEVICEARRIVAL too).
+                if (!foundNewLetter && (DateTime.UtcNow - _lastDeviceArrivalNotify).TotalSeconds > 2.0
+                    && (DateTime.UtcNow - _lastAudioSwitchAt).TotalSeconds > 2.5)
                 {
                     _lastDeviceArrivalNotify = DateTime.UtcNow;
                     Notify(Glyph.Folder, _orange, "Устройство подключено", "Внешний накопитель или USB", 4);
@@ -355,7 +361,8 @@ public partial class MainWindow : Window
                         Notify(Glyph.Folder, BrushResource("Dim"), "Накопитель извлечен", name.TrimEnd('\\'), 3);
                     }
                 }
-                else if ((DateTime.UtcNow - _lastDeviceRemovalNotify).TotalSeconds > 2.0)
+                else if ((DateTime.UtcNow - _lastDeviceRemovalNotify).TotalSeconds > 2.0
+                    && (DateTime.UtcNow - _lastAudioSwitchAt).TotalSeconds > 2.5)
                 {
                     _lastDeviceRemovalNotify = DateTime.UtcNow;
                     Notify(Glyph.Folder, BrushResource("Dim"), "Устройство отключено", "Внешний накопитель или USB", 3);
@@ -370,9 +377,10 @@ public partial class MainWindow : Window
         if (!Settings.Notch) return 0;
         double record = _obs.Recording && _view != View.Record ? _recordBubbleWidth.Target : 0;
         double timer = _countdown.IsActive && _view != View.Timer ? _timerBubbleWidth.Target : 0;
+        double update = _updateBadgeAvailable && _view != View.Update ? 56 : 0;
         double shelf = _shelf.Items.Count > 0 ? _shelfBubbleWidth.Target : 0;
-        double seams = (record > 0 && timer > 0 ? 1 : 0) + (timer > 0 && shelf > 0 ? 1 : 0);
-        double extra = record + timer + shelf - (seams * BubbleOverlap);
+        double seams = (record > 0 && timer > 0 ? 1 : 0) + (timer > 0 && shelf > 0 ? 1 : 0) + ((record > 0 || timer > 0 || shelf > 0) && update > 0 ? 1 : 0);
+        double extra = record + timer + update + shelf - (seams * BubbleOverlap);
         return extra > 0 ? extra + 12 : 0;
     }
 
@@ -383,6 +391,10 @@ public partial class MainWindow : Window
             int wp = wParam.ToInt32();
             if (wp == DBT_DEVICEARRIVAL) OnDeviceArrival();
             else if (wp == DBT_DEVICEREMOVECOMPLETE) OnDeviceRemoval();
+        }
+        else if (msg == 0x007E) // WM_DISPLAYCHANGE
+        {
+            ScheduleDisplayRelayout();
         }
 
         switch (Native.MediaKeyOf(msg, wParam, lParam))
@@ -409,7 +421,7 @@ public partial class MainWindow : Window
     {
         ClampPositionsToScreen();
         CenterOnScreen();
-        SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.InvokeAsync(() => { ClampPositionsToScreen(); CenterOnScreen(); UpdateTargets(); });
+        SystemEvents.DisplaySettingsChanged += (_, _) => ScheduleDisplayRelayout();
         UpdateClock();
         UpdateSwitches(false);
         RefreshLookPage();
@@ -423,7 +435,7 @@ public partial class MainWindow : Window
         PlayIntro();
         _ticker.Start();
         if (_forcedTimerSeconds > 0) StartTimer(TimeSpan.FromSeconds(_forcedTimerSeconds));
-        if (_forcedView == View.Update) _ = _updater.CheckAsync();
+        _ = _updater.CheckAsync();
         if (_forcedHeadsetCharge >= 0)
             ShowHeadset("AirPods Pro", Enum.TryParse(Argument("--gadget"), true, out Gadget.Model model) ? model : Gadget.Model.Earbuds,
                 _forcedHeadsetCharge, _forcedHeadsetCharge <= HeadsetLowPercent);
@@ -479,6 +491,24 @@ public partial class MainWindow : Window
     }
 
     public void CenterOnScreen() => RepositionWindow();
+
+    async void ScheduleDisplayRelayout()
+    {
+        await Dispatcher.InvokeAsync(() =>
+        {
+            ClampPositionsToScreen();
+            CenterOnScreen();
+            UpdateTargets();
+        });
+        await Task.Delay(180);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            ClampPositionsToScreen();
+            CenterOnScreen();
+            UpdateTargets();
+            _pointerLyric?.Reshape();
+        });
+    }
 
     public void RepositionWindow()
     {
@@ -553,6 +583,7 @@ public partial class MainWindow : Window
             if (_media.IsPlaying) _lastPlayedAt = DateTime.UtcNow;
             Safely(UpdateView);
         }
+        if (_ticks % UpdateCheckTicks == 0) _ = _updater.CheckAsync();
     }
 
     View TargetView()
@@ -650,9 +681,10 @@ public partial class MainWindow : Window
 
     PillShape ShapeOf(View view) => view switch
     {
-        View.Idle => PillShapes[view] with { Width = HasIdleWeather ? 172 : 118 },
+        View.Idle => PillShapes[view] with { Width = (HasIdleWeather ? 172 : 118) + BubbleExtraWidth() },
         View.Media => PillShapes[view] with { Width = _compactMediaWidth + BubbleExtraWidth() },
-        View.Timer => PillShapes[view] with { Width = _countdown.Remaining.TotalHours >= 1 ? 148 : 132 },
+        View.Timer => PillShapes[view] with { Width = (_countdown.Remaining.TotalHours >= 1 ? 148 : 132) + BubbleExtraWidth() },
+        View.Record => PillShapes[view] with { Width = PillShapes[view].Width + BubbleExtraWidth() },
         View.TimerBig => PillShapes[view] with { Width = _countdown.Remaining.TotalHours >= 1 ? 368 : 340 },
         View.RecordBig => PillShapes[view] with { Width = _obs.Elapsed.TotalHours >= 1 ? 376 : 350 },
         View.MediaBig when _playerHasLyricRoom => PillShapes[view] with { Height = PlayerHeight + PlayerLyricsHeight },
@@ -683,6 +715,7 @@ public partial class MainWindow : Window
 
     void SelectPanel(Panel panel)
     {
+        if (panel != Panel.Settings) LangMenu.Close(false);
         _panel = panel;
         _panelOpenedAt = DateTime.UtcNow;
         _transientView = null;
@@ -693,6 +726,7 @@ public partial class MainWindow : Window
     void ShowPanel(Panel panel)
     {
         if (panel == Panel.None) FoldLookTiles();
+        if (panel != Panel.Settings) LangMenu.Close(false);
         _panel = panel;
         _panelOpenedAt = DateTime.UtcNow;
         UpdateView();

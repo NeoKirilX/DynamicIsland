@@ -262,6 +262,7 @@ public partial class MainWindow
         var parts = new List<(double Width, Panel Panel)>();
         if (_bubbleRecord.Target > 0) parts.Add((_recordBubbleWidth.Target, Panel.Record));
         if (_bubbleTimer.Target > 0) parts.Add((_timerBubbleWidth.Target, Panel.Timer));
+        if (_bubbleUpdate.Target > 0) parts.Add((56, Panel.Update));
         if (_bubbleShelf.Target > 0) parts.Add((_shelfBubbleWidth.Value, Panel.Shelf));
         double end = 0;
         foreach ((double width, Panel panel) in parts.SkipLast(1))

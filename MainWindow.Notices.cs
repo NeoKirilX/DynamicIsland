@@ -10,10 +10,10 @@ public partial class MainWindow
     const double NoticeSeconds = 3.2;
     static readonly TimeSpan NoticeIconDelay = TimeSpan.FromMilliseconds(160);
 
-    Action? _noticeOpen;
+    Action? _noticeOpen, _noticeAction;
 
     void Notify(Glyph icon, SolidColorBrush tint, string title, string text, double seconds = NoticeSeconds, bool force = false, Glyph? from = null, bool warn = false,
-        Action? open = null)
+        Action? open = null, string? actionLabel = null, Action? action = null)
     {
         if (_ringing && !force) return;
 
@@ -33,9 +33,33 @@ public partial class MainWindow
         NoticeTitle.Text = title;
         NoticeText.Text = text;
         _noticeOpen = open;
+        _noticeAction = action;
+        if (!string.IsNullOrEmpty(actionLabel) && action != null)
+        {
+            NoticeActionBtn.Content = actionLabel;
+            NoticeActionBtn.Background = tint;
+            NoticeActionBtn.Foreground = Brushes.Black;
+            NoticeActionBtn.Visibility = System.Windows.Visibility.Visible;
+            NoticeTextStack.Margin = new System.Windows.Thickness(64, 0, 110, 0);
+        }
+        else
+        {
+            NoticeActionBtn.Visibility = System.Windows.Visibility.Collapsed;
+            NoticeTextStack.Margin = new System.Windows.Thickness(64, 0, 22, 0);
+        }
         ShowTransient(View.Notice, seconds, force);
         if (shown) FadeIn(NoticeView);
         AnimateNoticeIcon(icon, from, warn);
+    }
+
+    void NoticeAction_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_noticeAction is { } act)
+        {
+            EndTransient();
+            act();
+        }
     }
 
     void AnimateNoticeIcon(Glyph icon, Glyph? from, bool warn)

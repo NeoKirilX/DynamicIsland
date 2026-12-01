@@ -14,12 +14,16 @@ sealed class Updater
     public const string RestartedFlag = "--updated";
 
     const string LatestReleaseUrl = "https://api.github.com/repos/NeoKirilX/DynamicIsland/releases/latest";
-    const string AssetName = "DynamicIsland.exe";
+    static string AssetName => OperatingSystem.IsLinux() ? "DynamicIsland.AppImage" : "DynamicIsland.exe";
+    static bool MatchesPlatformAsset(string? name) => !string.IsNullOrEmpty(name) &&
+        (OperatingSystem.IsLinux()
+            ? name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)
+            : string.Equals(name, "DynamicIsland.exe", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
     const string HashPrefix = "sha256:";
     const int MaxNotes = 6;
     const int BufferSize = 1 << 16;
     const int CleanUpAttempts = 10;
-    static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(30);
+    static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(20);
     static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(15);
     static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
     static readonly TimeSpan CleanUpRetry = TimeSpan.FromSeconds(1);
@@ -70,7 +74,7 @@ sealed class Updater
             _downloadUrl = _digest = "";
             foreach (JsonElement asset in release.GetProperty("assets").EnumerateArray())
             {
-                if (asset.GetProperty("name").GetString() != AssetName) continue;
+                if (!MatchesPlatformAsset(asset.GetProperty("name").GetString())) continue;
                 _downloadUrl = asset.GetProperty("browser_download_url").GetString() ?? "";
                 if (asset.TryGetProperty("digest", out JsonElement digest)) _digest = digest.GetString() ?? "";
                 if (asset.TryGetProperty("size", out JsonElement size)) TotalBytes = size.GetInt64();

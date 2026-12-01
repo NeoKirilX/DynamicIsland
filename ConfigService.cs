@@ -9,7 +9,7 @@ static class ConfigService
 {
     const string DniMagic = "DYNAMIC_ISLAND_CONFIG";
     const int DniVersion = 1;
-    const string AppVersion = "1.28.0";
+    const string AppVersion = "1.0.2";
 
     public static string ExportsDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -82,6 +82,29 @@ static class ConfigService
                 ["pos_y"] = Settings.PosY,
                 ["island_align"] = Settings.IslandAlign.ToString().ToLowerInvariant(),
                 ["invert_gesture"] = Settings.InvertMediaGesture,
+                ["glass_enabled"] = Settings.Glass,
+                ["max_island_width"] = Settings.MaxIslandWidth,
+                ["dots"] = Settings.Dots,
+                ["seek_glow"] = Settings.SeekGlow,
+                ["compact_progress"] = Settings.CompactProgress.ToString().ToLowerInvariant(),
+                ["pointer_lyric"] = Settings.PointerLyric,
+                ["pointer_lyric_shape"] = Settings.PointerLyricShape.ToString().ToLowerInvariant(),
+                ["lyric_change"] = Settings.LyricChange.ToString().ToLowerInvariant(),
+                ["lyric_parting"] = Settings.LyricParting,
+                ["show_track_artist"] = Settings.ShowTrackArtist,
+                ["min_music_duration"] = Settings.MinMusicDuration,
+                ["intercept_windows_notifications"] = Settings.InterceptWindowsNotifications,
+                ["notify_dnd"] = Settings.NotifyDnd,
+                ["notify_headphones"] = Settings.NotifyHeadphones,
+                ["notify_battery"] = Settings.NotifyBattery,
+                ["notify_vpn"] = Settings.NotifyVpn,
+                ["notify_timer"] = Settings.NotifyTimer,
+                ["notify_obs"] = Settings.NotifyObs,
+                ["notify_shelf"] = Settings.NotifyShelf,
+                ["notify_drive"] = Settings.NotifyDrive,
+                ["timer_sound"] = Settings.TimerSound,
+                ["timer_interval_mode"] = Settings.TimerIntervalMode,
+                ["timer_overtime"] = Settings.TimerOvertime,
             };
 
             var data = new Dictionary<string, object>
@@ -386,6 +409,75 @@ static class ConfigService
                     case "invert_gesture":
                     case "invert_media_gesture":
                         Settings.InvertMediaGesture = val.GetBoolean();
+                        break;
+                    case "glass_enabled":
+                        Settings.Glass = val.GetBoolean();
+                        break;
+                    case "max_island_width":
+                        Settings.MaxIslandWidth = val.GetInt32();
+                        break;
+                    case "dots":
+                        Settings.Dots = val.GetBoolean();
+                        break;
+                    case "seek_glow":
+                        Settings.SeekGlow = val.GetBoolean();
+                        break;
+                    case "compact_progress":
+                        if (Enum.TryParse(val.GetString(), true, out CompactProgress cp)) Settings.CompactProgress = cp;
+                        break;
+                    case "pointer_lyric":
+                        Settings.PointerLyric = val.GetBoolean();
+                        break;
+                    case "pointer_lyric_shape":
+                        if (Enum.TryParse(val.GetString(), true, out PointerLyricShape pls)) Settings.PointerLyricShape = pls;
+                        break;
+                    case "lyric_change":
+                        if (Enum.TryParse(val.GetString(), true, out LyricChange lc)) Settings.LyricChange = lc;
+                        break;
+                    case "lyric_parting":
+                        Settings.LyricParting = val.GetBoolean();
+                        break;
+                    case "show_track_artist":
+                        Settings.ShowTrackArtist = val.GetBoolean();
+                        break;
+                    case "min_music_duration":
+                        Settings.MinMusicDuration = val.GetDouble();
+                        break;
+                    case "intercept_windows_notifications":
+                        Settings.InterceptWindowsNotifications = val.GetBoolean();
+                        break;
+                    case "notify_dnd":
+                        Settings.NotifyDnd = val.GetBoolean();
+                        break;
+                    case "notify_headphones":
+                        Settings.NotifyHeadphones = val.GetBoolean();
+                        break;
+                    case "notify_battery":
+                        Settings.NotifyBattery = val.GetBoolean();
+                        break;
+                    case "notify_vpn":
+                        Settings.NotifyVpn = val.GetBoolean();
+                        break;
+                    case "notify_timer":
+                        Settings.NotifyTimer = val.GetBoolean();
+                        break;
+                    case "notify_obs":
+                        Settings.NotifyObs = val.GetBoolean();
+                        break;
+                    case "notify_shelf":
+                        Settings.NotifyShelf = val.GetBoolean();
+                        break;
+                    case "notify_drive":
+                        Settings.NotifyDrive = val.GetBoolean();
+                        break;
+                    case "timer_sound":
+                        Settings.TimerSound = val.GetInt32();
+                        break;
+                    case "timer_interval_mode":
+                        Settings.TimerIntervalMode = val.GetBoolean();
+                        break;
+                    case "timer_overtime":
+                        Settings.TimerOvertime = val.GetBoolean();
                         break;
                 }
             }

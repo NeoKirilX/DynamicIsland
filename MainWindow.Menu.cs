@@ -393,8 +393,28 @@ public partial class MainWindow
         UpdateButton.Foreground = found ? Brushes.Black : Brushes.White;
 
         if (loading) ShowUpdateProgress();
+        if (stage == Updater.Stage.Available)
+        {
+            _updateBadgeAvailable = true;
+            if (_notifiedUpdateVersion != _updater.LatestVersion)
+            {
+                _notifiedUpdateVersion = _updater.LatestVersion;
+                Notify(Glyph.Sparkle, _green,
+                    Localization.T("update_available", "Доступно обновление"),
+                    "v" + _updater.LatestVersion,
+                    9.0, force: true,
+                    open: () => ShowPanel(Panel.Update),
+                    actionLabel: Localization.T("update_btn", "Обновить"),
+                    action: async () => { if (await _updater.InstallAsync()) Exit(); });
+            }
+        }
+        else if (stage is Updater.Stage.Loading or Updater.Stage.Latest)
+        {
+            _updateBadgeAvailable = false;
+        }
         FitUpdatePage();
         UpdateView();
+        UpdateTargets();
     }
 
     void ShowUpdateProgress()
@@ -454,6 +474,8 @@ public partial class MainWindow
     {
         Settings.MaxIslandWidth = (int)MaxIslandWidthSlider.Value;
         MaxIslandWidthText.Text = $"{Settings.MaxIslandWidth} px";
+        _lyricIndex = -2;
+        UpdateLyric(true);
         StartShapeLoop();
     }
 
@@ -874,6 +896,8 @@ public partial class MainWindow
     {
         Settings.TextScale = (int)TextScaleSlider.Value;
         TextScaleText.Text = Settings.TextScale + "%";
+        _lyricIndex = -2;
+        UpdateLyric(true);
         StartShapeLoop();
     }
 
@@ -1088,114 +1112,114 @@ public partial class MainWindow
         StartShapeLoop();
     }
 
+    void InitLanguageMenu()
+    {
+        var options = Localization.Languages
+            .Select(kv => new LiquidGlassMenu.Option(kv.Key, kv.Value, kv.Key.ToUpperInvariant()))
+            .ToArray();
+        LangMenu.SetOptions(options, Settings.Language);
+        LangMenu.OptionSelected += code =>
+        {
+            Settings.Language = code;
+            LanguageText.Text = code.ToUpperInvariant();
+            ApplyLocalization();
+        };
+    }
+
     void OpenLanguageModal()
     {
-        PopulateLanguageList();
-        LanguageModal.Visibility = Visibility.Visible;
-        LanguageModal.Opacity = 0;
-        LanguageModalScale.ScaleX = LanguageModalScale.ScaleY = 0.85;
-        LanguageModalMove.Y = -24;
-
-        var ease = new BackEase { Amplitude = 0.25, EasingMode = EasingMode.EaseOut };
-        var scaleAnim = new DoubleAnimation(1.0, Ms(320)) { EasingFunction = ease };
-        var moveAnim = new DoubleAnimation(0, Ms(320)) { EasingFunction = ease };
-        var fadeAnim = new DoubleAnimation(1.0, Ms(220));
-
-        LanguageModal.BeginAnimation(OpacityProperty, fadeAnim);
-        LanguageModalMove.BeginAnimation(TranslateTransform.YProperty, moveAnim);
-        LanguageModalScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
-        LanguageModalScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
-    }
-
-    void LanguageModal_Close(object sender, RoutedEventArgs e)
-    {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-        var scaleAnim = new DoubleAnimation(0.85, Ms(180)) { EasingFunction = ease };
-        var moveAnim = new DoubleAnimation(-16, Ms(180)) { EasingFunction = ease };
-        var fadeAnim = new DoubleAnimation(0.0, Ms(160));
-        scaleAnim.Completed += (_, _) => LanguageModal.Visibility = Visibility.Collapsed;
-
-        LanguageModal.BeginAnimation(OpacityProperty, fadeAnim);
-        LanguageModalMove.BeginAnimation(TranslateTransform.YProperty, moveAnim);
-        LanguageModalScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
-        LanguageModalScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
-    }
-
-    void PopulateLanguageList()
-    {
-        LanguageList.Children.Clear();
-        foreach (var (code, name) in Localization.Languages)
+        if (LangMenu.IsOpen)
         {
-            bool isCurrent = code == Settings.Language;
-            var btn = new Button
-            {
-                Height = 36,
-                Margin = new Thickness(0, 2, 0, 2),
-                Background = isCurrent ? new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Tag = code
-            };
-            var grid = new Grid { Margin = new Thickness(12, 0, 12, 0) };
-            var label = new TextBlock
-            {
-                Text = name,
-                FontSize = 13.5,
-                FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = isCurrent ? Brushes.White : (Brush)FindResource("Dim"),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            grid.Children.Add(label);
-
-            if (isCurrent)
-            {
-                var check = new Icon
-                {
-                    Kind = Glyph.Check,
-                    Width = 14,
-                    Height = 14,
-                    Fill = Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                grid.Children.Add(check);
-            }
-
-            btn.MouseEnter += (s, _) =>
-            {
-                if ((string)btn.Tag != Settings.Language)
-                    btn.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
-            };
-            btn.MouseLeave += (s, _) =>
-            {
-                if ((string)btn.Tag != Settings.Language)
-                    btn.Background = Brushes.Transparent;
-            };
-
-            btn.Content = grid;
-            btn.Click += (s, e) =>
-            {
-                string newLang = (string)((Button)s).Tag;
-                Settings.Language = newLang;
-                LanguageText.Text = newLang.ToUpperInvariant();
-                ApplyLocalization();
-                LanguageModal_Close(null!, null!);
-            };
-
-            var template = new ControlTemplate(typeof(Button));
-            var factory = new FrameworkElementFactory(typeof(Border));
-            factory.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
-            factory.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { Source = btn });
-            var contentFactory = new FrameworkElementFactory(typeof(ContentPresenter));
-            factory.AppendChild(contentFactory);
-            template.VisualTree = factory;
-            btn.Template = template;
-
-            LanguageList.Children.Add(btn);
+            LangMenu.Close(true);
+            return;
         }
+
+        Point anchor;
+        try
+        {
+            anchor = LanguageAnchor.TransformToAncestor(SettingsView)
+                .Transform(new Point(LanguageAnchor.ActualWidth / 2, LanguageAnchor.ActualHeight / 2));
+        }
+        catch
+        {
+            anchor = new Point(SettingsView.Width - 36, SettingsView.Height - 90);
+        }
+
+        LangMenu.SetSelectedKey(Settings.Language);
+        LangMenu.Open(anchor, SettingsRows, Settings.Language);
     }
 
     void ApplyLocalization()
     {
+        LanguageText.Text = Settings.Language.ToUpperInvariant();
+        MenuTimerLabel.Text = Localization.T("menu_timer", "Таймер");
+        MenuRecordLabel.Text = Localization.T("menu_record", "Запись OBS");
+        MenuShelfLabel.Text = Localization.T("menu_shelf", "Полка");
+        MenuWeatherLabel.Text = Localization.T("menu_weather", "Погода");
+        MenuQrLabel.Text = Localization.T("menu_qr", "QR-код с экрана");
+        MenuSettingsLabel.Text = Localization.T("menu_settings", "Настройки");
+        MenuLookLabel.Text = Localization.T("menu_look", "Оформление");
+        MenuExitLabel.Text = Localization.T("menu_power", "Закрыть остров");
+
+        SettingsBackBtn.Content = Localization.T("settings_title", "НАСТРОЙКИ");
+        LookBackBtn.Content = Localization.T("look_title", "ОФОРМЛЕНИЕ");
+        SettingsLanguageLabel.Text = Localization.T("language", "Язык интерфейса");
+        SettingsLyricsLabel.Text = Localization.T("lyrics", "Текст песен");
+        SettingsWeatherLabel.Text = Localization.T("weather", "Погода");
+        SettingsAppVolumeLabel.Text = Localization.T("app_volume", "Громкость приложения");
+        SettingsAutostartLabel.Text = Localization.T("autostart", "Запускать с Windows");
+        SettingsFullscreenLabel.Text = Localization.T("hide_fullscreen", "Скрывать на полном экране");
+        SettingsStatsLabel.Text = Localization.T("system_stats", "Монитор ресурсов CPU/RAM");
+        SettingsClickLockLabel.Text = Localization.T("click_lock", "Защита от кликов при открытии");
+        SettingsCapitalizeLabel.Text = Localization.T("capitalize_title", "Заглавные буквы в треках");
+        SettingsUpdateLabel.Text = Localization.T("update", "Обновление");
+        SettingsExportLabel.Text = Localization.T("export_config", "Экспорт настроек (.dni)");
+        SettingsImportLabel.Text = Localization.T("import_config", "Импорт настроек (.dni)");
+        SettingsClearCacheLabel.Text = Localization.T("clear_cache", "Очистить кэш");
+
+        // LookView
+        bool en = Settings.Language != "ru" && Settings.Language != "uk";
+        LookGeometryCaption.Text = en ? "GEOMETRY & POSITION" : "ГЕОМЕТРИЯ И РАСПОЛОЖЕНИЕ";
+        LookShapeLabel.Text = en ? "Island shape" : "Форма островка";
+        LookAlignLabel.Text = Localization.T("alignment", "Выравнивание");
+        LookSizeLabel.Text = Localization.T("scale", "Размер");
+        LookGapLabel.Text = Localization.T("gap", "Отступ от края");
+        LookRadiusLabel.Text = Localization.T("radius", "Скругление углов");
+        LookMaxWidthLabel.Text = en ? "Max width" : "Макс. ширина";
+        LookPosXLabel.Text = Localization.T("pos_x", "Позиция X");
+        LookPosYLabel.Text = Localization.T("pos_y", "Позиция Y");
+        LookResetPosLabel.Text = en ? "Reset offset (0, 0)" : "Сбросить смещение (0, 0)";
+        LookStyleCaption.Text = en ? "STYLE & EFFECTS" : "СТИЛЬ И ЭФФЕКТЫ";
+        LookAccentColorLabel.Text = Localization.T("accent_color", "Акцентный цвет");
+        LookGlassLabel.Text = Localization.T("glass", "Стекло");
+        LookGlassModeLabel.Text = en ? "Glass mode" : "Режим стекла";
+        LookGlassAmountLabel.Text = en ? "Glass strength" : "Сила стекла";
+        LookTextScaleLabel.Text = Localization.T("text_scale", "Размер текста");
+        LookRimLabel.Text = Localization.T("rim", "Ободок (переливание)");
+        LookShadowLabel.Text = Localization.T("shadow", "Тень острова");
+
+        // NotificationsPage
+        NotificationsBackBtn.Content = en ? "NOTIFICATIONS" : "УВЕДОМЛЕНИЯ";
+        InterceptNotifsLabel.Text = en ? "Intercept Windows notifications" : "Перехват уведомлений Windows";
+        NotificationsTypesCaption.Text = en ? "NOTIFICATION TYPES" : "ТИПЫ УВЕДОМЛЕНИЙ";
+        NotifyDndLabel.Text = en ? "Do Not Disturb (DND)" : "Не беспокоить (DND)";
+        NotifyHeadphonesLabel.Text = en ? "Headphones" : "Наушники";
+        NotifyBatteryLabel.Text = en ? "Battery" : "Батарея";
+        NotifyVpnLabel.Text = "VPN";
+        NetworkLabel.Text = Localization.T("network", "Сеть и Wi-Fi");
+        NotifyDriveLabel.Text = en ? "Drives (USB, flash)" : "Накопители (USB, флешки)";
+
+        // QrView
+        QrBackBtn.Content = Localization.T("qr_title", "QR И ТЕКСТ С ЭКРАНА");
+        QrRecognitionCaption.Text = en ? "QR RECOGNITION" : "РАСПОЗНАВАНИЕ QR";
+        QrScreenBtn.Content = Localization.T("qr_all_screen", "Весь экран");
+        QrAreaBtn.Content = Localization.T("qr_pick_area", "Выбрать область");
+        OcrCaption.Text = en ? "EXTRACT TEXT (OCR)" : "ИЗВЛЕЧЬ ТЕКСТ (OCR)";
+        OcrScreenBtn.Content = en ? "From screen" : "С экрана";
+        OcrAreaBtn.Content = Localization.T("qr_pick_area", "Выбрать область");
+        OcrShelfBtn.Content = en ? "From shelf" : "Из полки";
+        QrGenerateBtn.Content = Localization.T("qr_generate_btn", "Создать QR из буфера");
+
         UpdateSwitches(false);
         RefreshLookPage();
     }

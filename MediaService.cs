@@ -30,6 +30,8 @@ sealed class MediaService
     int _refreshVersion;
 
     string _title = "", _artist = "";
+    string _coverTrackKey = "";
+    bool _hasNativeCover;
     TimeSpan _position, _duration;
     DateTime _positionAt = DateTime.UtcNow;
     DateTimeOffset _timelineStamp;
@@ -199,6 +201,63 @@ sealed class MediaService
         WatchPlayback();
     }
 
+    public sealed record SessionInfo(string AppId, string Name, bool IsPlaying, bool IsActive);
+
+    public List<SessionInfo> GetSessionsInfo()
+    {
+        var result = new List<SessionInfo>();
+        try
+        {
+            var sessions = _manager?.GetSessions();
+            if (sessions == null) return result;
+            foreach (Session s in sessions)
+            {
+                string id = "";
+                try { id = s.SourceAppUserModelId ?? ""; } catch { }
+                if (id.Length == 0) continue;
+                bool playing = false;
+                try { playing = s.GetPlaybackInfo().PlaybackStatus == Status.Playing; } catch { }
+                string name = SourceApp.Name(id);
+                if (name.Length == 0) name = id;
+                bool active = SameApp(s, _session);
+                result.Add(new SessionInfo(id, name, playing, active));
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    public bool ActivateSession(string appId)
+    {
+        try
+        {
+            var sessions = _manager?.GetSessions();
+            if (sessions == null) return false;
+            var match = sessions.FirstOrDefault(s => { try { return string.Equals(s.SourceAppUserModelId, appId, StringComparison.OrdinalIgnoreCase); } catch { return false; } });
+            if (match == null) return false;
+            _pinned = match;
+            AttachSession();
+            return true;
+        }
+        catch { return false; }
+    }
+
+    public async void TogglePlaySession(string appId)
+    {
+        try
+        {
+            var sessions = _manager?.GetSessions();
+            if (sessions == null) return;
+            var match = sessions.FirstOrDefault(s => { try { return string.Equals(s.SourceAppUserModelId, appId, StringComparison.OrdinalIgnoreCase); } catch { return false; } });
+            if (match != null)
+            {
+                await match.TryTogglePlayPauseAsync();
+                _ = _ui.InvokeAsync(() => Changed?.Invoke());
+            }
+        }
+        catch { }
+    }
+
     public bool SwitchSession(int direction)
     {
         try
@@ -347,18 +406,16 @@ sealed class MediaService
 
     void OnPlayback(Session session, PlaybackInfoChangedEventArgs e) => _ui.InvokeAsync(() =>
     {
-        ReadPlayback();
-        ReadTimeline();
-        _ = RefreshAsync();
-        Changed?.Invoke();
+        bool p = ReadPlayback();
+        bool t = ReadTimeline();
+        if (p || t) Changed?.Invoke();
     });
 
     void OnTimeline(Session session, TimelinePropertiesChangedEventArgs e) => _ui.InvokeAsync(() =>
     {
-        ReadPlayback();
-        bool changed = ReadTimeline();
-        if (changed) _ = RefreshAsync();
-        Changed?.Invoke();
+        bool p = ReadPlayback();
+        bool t = ReadTimeline();
+        if (p || t) Changed?.Invoke();
     });
 
     async Task RefreshAsync()
@@ -368,7 +425,8 @@ sealed class MediaService
 
         if (session == null)
         {
-            _title = _artist = "";
+            _title = _artist = _coverTrackKey = "";
+            _hasNativeCover = false;
             Art = null;
             Palette = CoverPalette.Plain;
             IsPlaying = false;
@@ -383,29 +441,48 @@ sealed class MediaService
 
             string title = properties.Title ?? "";
             string artist = properties.Artist ?? "";
-            bool sameTrack = title == _title && artist == _artist;
+            string trackKey = $"{Source}\0{title}\0{artist}";
+            bool sameTrack = trackKey == _coverTrackKey;
 
-            // Immediately set title and artist so the UI updates with zero latency!
+            if (sameTrack && _hasNativeCover)
+            {
+                bool pSame = ReadPlayback();
+                bool tSame = ReadTimeline();
+                if (pSame || tSame) Changed?.Invoke();
+                return;
+            }
+
             _title = title;
             _artist = artist;
+            if (!sameTrack)
+            {
+                _coverTrackKey = trackKey;
+                _hasNativeCover = false;
+                Art = null;
+                Palette = CoverPalette.Plain;
+            }
             ReadPlayback();
             ReadTimeline();
-            Changed?.Invoke();
+            if (!sameTrack) Changed?.Invoke();
 
             (ImageSource? art, Color[] palette) = (null, CoverPalette.Plain);
+            bool gotNative = false;
             if (properties.Thumbnail != null)
             {
                 (art, palette) = await LoadCoverAsync(properties.Thumbnail);
                 if (version != _refreshVersion) return;
+                gotNative = art != null;
             }
 
-            if (art == null && title.Length > 0)
+            if (art == null && title.Length > 0 && (!sameTrack || Art == null))
             {
                 (art, palette) = await FetchFallbackCoverAsync(title, artist);
                 if (version != _refreshVersion) return;
             }
 
-            if (art != null || !sameTrack)
+            if (gotNative) _hasNativeCover = true;
+
+            if (art != null)
             {
                 Art = art;
                 Palette = palette;
@@ -417,9 +494,7 @@ sealed class MediaService
             App.Log(ex);
         }
 
-        ReadPlayback();
-        ReadTimeline();
-        Changed?.Invoke();
+        if (ReadPlayback() | ReadTimeline()) Changed?.Invoke();
     }
 
     static async Task<(ImageSource? Art, Color[] Palette)> LoadCoverAsync(IRandomAccessStreamReference thumbnail)
@@ -592,13 +667,13 @@ sealed class MediaService
                 bool p = ReadPlayback();
                 bool t = ReadTimeline();
                 pollCount++;
-                if (p || t || pollCount % 4 == 0)
+                if (p || t)
+                {
+                    _ = _ui.InvokeAsync(() => Changed?.Invoke());
+                }
+                if (pollCount % 4 == 0)
                 {
                     _ = _ui.InvokeAsync(() => _ = RefreshAsync());
-                }
-                else if (p || t)
-                {
-                    Changed?.Invoke();
                 }
             }
             catch (Exception ex)

@@ -175,36 +175,44 @@ public sealed class Scrubber : FrameworkElement
 
         double press = Math.Max(0, _press.Value);
         double stretch = Math.Min(1, Math.Abs(_share.Velocity) * Travel() / StretchSpeed);
-        double knobWidth = KnobWidth * (1 + PressedWider * press) * (1 + StretchWider * stretch);
-        double knobHeight = KnobHeight * (1 + PressedTaller * press) * (1 - StretchFlatter * stretch);
+        double glass = Math.Clamp(Math.Max(press, stretch * 0.9), 0, 1);
+        double knobWidth = KnobWidth * (1 + PressedWider * glass) * (1 + StretchWider * stretch);
+        double knobHeight = KnobHeight * (1 + PressedTaller * glass) * (1 - StretchFlatter * stretch);
         double cx = KnobCenter(_share.Value), cy = h / 2, top = cy - TrackHeight / 2;
 
         var track = new RectangleGeometry(new Rect(TrackInset, top, w - TrackInset * 2, TrackHeight), TrackHeight / 2, TrackHeight / 2);
         var fill = new RectangleGeometry(new Rect(TrackInset, top, Math.Max(cx + TrackHeight / 2 - TrackInset, 0), TrackHeight), TrackHeight / 2, TrackHeight / 2);
         var knobRect = new Rect(cx - knobWidth / 2, cy - knobHeight / 2, knobWidth, knobHeight);
         var knob = new RectangleGeometry(knobRect, knobHeight / 2, knobHeight / 2);
-        bool glass = press > GlassShown;
 
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
-        dc.DrawGeometry(Shades.White(TrackOpacity), null, Geometry.Combine(track, knob, GeometryCombineMode.Exclude, null));
-        dc.DrawGeometry(Shades.White(FillOpacity), null, Geometry.Combine(fill, knob, GeometryCombineMode.Exclude, null));
-        DrawShadow(dc, knobRect, knob, press);
+        dc.DrawGeometry(Shades.White(TrackOpacity), null, track);
+        dc.DrawGeometry(Shades.White(FillOpacity), null, fill);
+        DrawShadow(dc, knobRect, knob, glass);
 
         dc.PushClip(knob);
-        double zoom = 1 + LensZoom * (0.35 + 0.65 * press);
+        double zoom = 1 + LensZoom * (0.35 + 0.75 * glass);
         dc.PushTransform(new ScaleTransform(zoom, zoom * LensZoomTaller, cx, cy));
         dc.DrawGeometry(Shades.White(TrackOpacity), null, track);
         dc.DrawGeometry(Shades.White(FillOpacity), null, fill);
         dc.Pop();
 
-        // Liquid glass body fill (frosted pearlescent white)
-        dc.DrawRectangle(new SolidColorBrush(White(0.88 - 0.45 * press)), null, knobRect);
+        // Chromatic lens rim glow when swollen as transparent glass
+        if (glass > 0.08)
+        {
+            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb((byte)(44 * glass), 120, 210, 255)), 1.2),
+                Rect.Inflate(knobRect, -1, -1), knobRect.Height / 2, knobRect.Height / 2);
+        }
+
+        // Liquid glass body fill (pearlescent at rest -> clear glass lens when dragged/moving)
+        double bodyAlpha = 0.88 - 0.72 * glass;
+        dc.DrawRectangle(new SolidColorBrush(White(bodyAlpha)), null, knobRect);
         // Specular top light reflection
-        dc.DrawRectangle(Vertical((0, 0.45 + 0.35 * press), (0.45, 0.08), (1, 0.20 + 0.15 * press)), null, knobRect);
+        dc.DrawRectangle(Vertical((0, 0.45 + 0.35 * glass), (0.45, 0.08), (1, 0.20 + 0.15 * glass)), null, knobRect);
         dc.Pop();
 
         // Specular bevel rim
-        var rim = new Pen(Vertical((0, 0.75 + 0.20 * press), (0.5, 0.25 + 0.15 * press), (1, 0.50 + 0.25 * press)), RimThickness);
+        var rim = new Pen(Vertical((0, 0.75 + 0.22 * glass), (0.5, 0.25 + 0.15 * glass), (1, 0.50 + 0.25 * glass)), RimThickness);
         var rimRect = Rect.Inflate(knobRect, -RimThickness / 2, -RimThickness / 2);
         dc.DrawRoundedRectangle(null, rim, rimRect, rimRect.Height / 2, rimRect.Height / 2);
     }

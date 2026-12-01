@@ -156,6 +156,11 @@ sealed class Glass
     bool _bevelHasTransform;
     Pane? _pill, _bubble;
     bool _pathSupported = true;
+    Geometry? _lastCutShape, _lastCutBevel;
+    (Rect Box, double Radius) _lastCutPill, _lastCutBubble;
+    Matrix _lastCutMatrix;
+    int _lastGlassAmount = -1;
+    MaterialStyle _lastCutMaterial;
 
     public Glass(Window over) => _over = over;
 
@@ -248,23 +253,14 @@ sealed class Glass
         {
             float bevelBlur = Settings.Material == MaterialStyle.Matte ? 6.0f : BevelBlurSigma;
             float bevelSaturation = Settings.Material == MaterialStyle.Matte ? 1.50f : BevelSaturation;
-            _bevelBrush = LiquidGlassEffects.CreateRefractiveRimBrush(compositor, rawBackdrop, bevelBlur, bevelSaturation, BevelExposure);
-            _bevelHasTransform = true;
+            _bevelHasTransform = false;
+            _bevelBrush = LiquidGlassEffects.CreateCoreBrush(compositor, rawBackdrop, bevelBlur, bevelSaturation, BevelExposure);
             return _bevelBrush;
         }
         catch (Exception ex)
         {
             App.Log(ex);
-            _bevelHasTransform = false;
-            try
-            {
-                _bevelBrush = LiquidGlassEffects.CreateCoreBrush(compositor, rawBackdrop, BevelBlurSigma, BevelSaturation, BevelExposure);
-                return _bevelBrush;
-            }
-            catch
-            {
-                return null;
-            }
+            return null;
         }
     }
 
@@ -290,6 +286,7 @@ sealed class Glass
         _d2dFactory = IntPtr.Zero;
         _hwnd = IntPtr.Zero;
         _pill = _bubble = null;
+        _lastCutShape = _lastCutBevel = null;
     }
 
     public void Place()
@@ -299,6 +296,20 @@ sealed class Glass
 
     public void Cut(Geometry? shape, Geometry? bevelRing, (Rect Box, double Radius) pill, (Rect Box, double Radius) bubble, Matrix toPixels)
     {
+        if (ReferenceEquals(shape, _lastCutShape) && ReferenceEquals(bevelRing, _lastCutBevel)
+            && pill == _lastCutPill && bubble == _lastCutBubble && toPixels == _lastCutMatrix
+            && Settings.GlassAmount == _lastGlassAmount && Settings.Material == _lastCutMaterial)
+        {
+            return;
+        }
+        _lastCutShape = shape;
+        _lastCutBevel = bevelRing;
+        _lastCutPill = pill;
+        _lastCutBubble = bubble;
+        _lastCutMatrix = toPixels;
+        _lastGlassAmount = Settings.GlassAmount;
+        _lastCutMaterial = Settings.Material;
+
         if (_pathSupported && _shapeVisual != null && _shapeOutline != null)
         {
             if (TryCutPath(shape, bevelRing, pill.Box, toPixels))

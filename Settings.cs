@@ -195,7 +195,7 @@ static class Settings
     static int _maxIslandWidth = Math.Clamp(Read(nameof(MaxIslandWidth), 460), 220, 800);
     static bool _invertMediaGesture = ReadSwitch(nameof(InvertMediaGesture), false);
     static bool _showTrackArtist = ReadSwitch(nameof(ShowTrackArtist), false);
-    static bool _interceptWindowsNotifications = ReadSwitch(nameof(InterceptWindowsNotifications), false);
+    static bool _interceptWindowsNotifications = ReadSwitch(nameof(InterceptWindowsNotifications), true);
     static bool _notifyDnd = ReadSwitch(nameof(NotifyDnd), true);
     static bool _notifyHeadphones = ReadSwitch(nameof(NotifyHeadphones), true);
     static bool _notifyBattery = ReadSwitch(nameof(NotifyBattery), true);

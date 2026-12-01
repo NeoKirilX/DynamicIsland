@@ -133,7 +133,8 @@ public partial class MainWindow
         string text = index < 0 ? "" : lines[index].Text;
         TimeSpan end = index + 1 < lines.Length ? lines[index + 1].Time : _media.Duration;
         double seconds = (end - at).TotalSeconds;
-        bool named = text.Length == 0 && (index < 0 || seconds >= LyricGapSeconds);
+        bool wordless = Lyric.IsWordless(text);
+        bool named = (text.Length == 0 || wordless) && (index < 0 || seconds >= LyricGapSeconds || index >= lines.Length - 1 || seconds <= 0);
         if (ReferenceEquals(lines, _lyricLines) && index == _lyricIndex && (!named || title == _lyricTitle)) return;
 
         _lyricLines = lines;
@@ -156,10 +157,13 @@ public partial class MainWindow
         double width = next.DesiredSize.Width;
         Canvas.SetTop(next, Math.Round((LyricBox.Height - next.DesiredSize.Height) / 2));
 
+        double bubbleReserve = Settings.Notch ? BubbleExtraWidth() : 0;
+        double maxCompactW = Math.Clamp(Settings.MaxIslandWidth, CompactMediaWidth, HostWidth - 16 - bubbleReserve);
         _compactMediaWidth = text.Length == 0
             ? CompactMediaWidth
-            : Math.Clamp(width + 2 * LyricFadeEdge + LyricInset, CompactMediaWidth, MaxCompactMediaWidth);
+            : Math.Clamp(width + 2 * LyricFadeEdge + LyricInset, CompactMediaWidth, maxCompactW);
         next.IslandWidth = _compactMediaWidth;
+        _lastFitW = -1;
         CentreLyrics();
         double box = _compactMediaWidth - LyricInset;
         double overflow = width - (box - 2 * LyricFadeEdge);
@@ -174,14 +178,8 @@ public partial class MainWindow
 
     void CentreLyrics()
     {
-        MediaView.UpdateLayout();
-        bool splitLeft = Settings.IslandAlign == IslandAlign.Right;
-        double baseW = _compactMediaWidth + (Settings.Notch ? BubbleExtraWidth() : 0);
-        double extraLeft = (Settings.Notch && splitLeft) ? BubbleExtraWidth() : 0;
-        double targetBoxLeft = (HostWidth - baseW) / 2 + 36 + extraLeft;
-        double currentBoxLeft = VisualTreeHelper.GetOffset(MediaView).X + VisualTreeHelper.GetOffset(LyricBox).X;
-        LyricA.Centring.X = targetBoxLeft - currentBoxLeft;
-        LyricB.Centring.X = targetBoxLeft - currentBoxLeft;
+        LyricA.Centring.X = 0;
+        LyricB.Centring.X = 0;
     }
 
     static DoubleAnimationUsingKeyFrames CreateLyricScroll(double overflow, double seconds)
