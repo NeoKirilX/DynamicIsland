@@ -1,0 +1,135 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DynamicIsland.MainWindow"
+        Title="Dynamic Island"
+        Width="680" Height="440"
+        SystemDecorations="None"
+        ExtendClientAreaToDecorationsHint="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        CanResize="False">
+
+    <Grid Name="RootGrid" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Spacing="8">
+
+            <!-- Main Island Pill -->
+            <Border Name="Pill" Width="172" Height="34" CornerRadius="17"
+                    Background="#E80A0A0D" BorderBrush="#35FFFFFF" BorderThickness="1"
+                    ClipToBounds="True"
+                    PointerPressed="Pill_PointerPressed"
+                    PointerMoved="Pill_PointerMoved"
+                    PointerReleased="Pill_PointerReleased"
+                    PointerWheelChanged="Pill_PointerWheelChanged">
+                <Grid>
+                    <!-- Compact Idle -->
+                    <Grid Name="IdleView" IsVisible="True" Margin="14,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                            <TextBlock Name="IdleClock" Text="00:00" FontSize="13" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                            <TextBlock Name="IdleWeather" Text="" FontSize="12" Foreground="#B0FFFFFF" VerticalAlignment="Center" IsVisible="False"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Compact Media -->
+                    <Grid Name="MediaView" IsVisible="False" Margin="6,0">
+                        <Border Width="22" Height="22" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#25FFFFFF">
+                            <Image Name="CompactArt" Stretch="UniformToFill"/>
+                        </Border>
+                        <TextBlock Name="CompactTitle" Text="" FontSize="12.5" FontWeight="Medium" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="28,0,28,0"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Name="CompactEq" Text="ılılı" FontSize="11" Foreground="#FF30D158"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    </Grid>
+
+                    <!-- Notice View -->
+                    <Grid Name="NoticeView" IsVisible="False" Margin="12,0">
+                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,96,0">
+                            <TextBlock Name="NoticeTitle" Text="" FontSize="13.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Name="NoticeText" Text="" FontSize="11.5" Foreground="#A0FFFFFF" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button Name="NoticeActionBtn" Content="Обновить" IsVisible="False"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Background="#FF30D158" Foreground="Black" FontWeight="SemiBold" FontSize="12"
+                                CornerRadius="10" Padding="10,4" Click="NoticeAction_Click"/>
+                    </Grid>
+
+                    <!-- Expanded Media Player -->
+                    <Grid Name="MediaBigView" IsVisible="False" Margin="16,10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Multi-player switcher chips -->
+                        <StackPanel Name="PlayerSessionsRow" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6" Margin="0,0,0,6" IsVisible="False"/>
+
+                        <!-- Cover + Track info -->
+                        <Grid Grid.Row="1">
+                            <Border Width="58" Height="58" CornerRadius="14" ClipToBounds="True" HorizontalAlignment="Left" Background="#25FFFFFF">
+                                <Image Name="BigArt" Stretch="UniformToFill"/>
+                            </Border>
+                            <StackPanel Margin="70,4,0,0" VerticalAlignment="Center">
+                                <TextBlock Name="BigTitle" Text="No Track" FontSize="15" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Name="BigArtist" Text="" FontSize="12.5" Foreground="#A0FFFFFF" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Seek Bar -->
+                        <ProgressBar Name="SeekBar" Grid.Row="2" Minimum="0" Maximum="1" Value="0" Height="4" Margin="0,12,0,8"
+                                     Foreground="White" Background="#25FFFFFF" PointerPressed="SeekBar_PointerPressed"/>
+
+                        <!-- Controls -->
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="24">
+                            <Button Content="⏮" FontSize="18" Background="Transparent" Foreground="White" Click="Prev_Click"/>
+                            <Button Name="PlayPauseBtn" Content="▶" FontSize="20" Background="Transparent" Foreground="White" Click="Play_Click"/>
+                            <Button Content="⏭" FontSize="18" Background="Transparent" Foreground="White" Click="Next_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Expanded Idle -->
+                    <Grid Name="IdleBigView" IsVisible="False" Margin="20,14">
+                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock Name="BigClock" Text="00:00" FontSize="40" FontWeight="SemiBold" Foreground="White"/>
+                            <TextBlock Name="BigDate" Text="" FontSize="12.5" Foreground="#A0FFFFFF"/>
+                        </StackPanel>
+                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="3">
+                            <TextBlock Name="InfoWeatherText" Text="" FontSize="12.5" Foreground="White" HorizontalAlignment="Right" IsVisible="False"/>
+                            <TextBlock Name="InfoVolText" Text="🔊 —" FontSize="12.5" Foreground="White" HorizontalAlignment="Right"/>
+                            <TextBlock Name="InfoBatText" Text="" FontSize="12.5" Foreground="#FF30D158" HorizontalAlignment="Right" IsVisible="False"/>
+                            <TextBlock Name="InfoCpuText" Text="CPU 0%" FontSize="12.5" Foreground="White" HorizontalAlignment="Right"/>
+                            <TextBlock Name="InfoRamText" Text="RAM 0G" FontSize="12.5" Foreground="White" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Context Menu / Settings -->
+                    <ScrollViewer Name="MenuView" IsVisible="False" Margin="14,10">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="DYNAMIC ISLAND (LINUX)" FontSize="11" FontWeight="Bold" Foreground="#80FFFFFF" Margin="4,0,0,4"/>
+                            <Button Name="MenuShapeBtn" Content="Форма: Пилюля" HorizontalAlignment="Stretch" Click="ToggleNotch_Click"/>
+                            <Button Name="MenuAlignBtn" Content="Выравнивание: Центр" HorizontalAlignment="Stretch" Click="CycleAlign_Click"/>
+                            <Button Name="MenuStatsBtn" Content="Мониторинг CPU/RAM: Вкл" HorizontalAlignment="Stretch" Click="ToggleStats_Click"/>
+                            <Button Name="MenuNotifBtn" Content="Уведомления Linux: Вкл" HorizontalAlignment="Stretch" Click="ToggleNotif_Click"/>
+                            <Button Name="MenuUpdateBtn" Content="Проверить обновление" HorizontalAlignment="Stretch" Click="CheckUpdate_Click"/>
+                            <Button Content="Закрыть остров" Foreground="#FFFF453A" HorizontalAlignment="Stretch" Click="Exit_Click"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Side Bubble (Timer / Update Badge) -->
+            <Border Name="SideBubble" Height="34" CornerRadius="17" Padding="10,0"
+                    Background="#E80A0A0D" BorderBrush="#35FFFFFF" BorderThickness="1"
+                    IsVisible="False" VerticalAlignment="Top"
+                    PointerPressed="SideBubble_PointerPressed">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Name="SideBubbleIcon" Text="✦" FontSize="13" Foreground="#FF30D158" VerticalAlignment="Center"/>
+                    <TextBlock Name="SideBubbleText" Text="NEW" FontSize="11.5" FontWeight="Bold" Foreground="#FF30D158" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</Window>

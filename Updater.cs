@@ -54,7 +54,7 @@ sealed class Updater
 
     public long TotalBytes { get; private set; }
 
-    static string ExePath => Environment.ProcessPath ?? "";
+    static string ExePath => Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath ?? "";
     static string OldPath => ExePath + ".old";
     static string DownloadPath => ExePath + ".new";
 
@@ -153,6 +153,13 @@ sealed class Updater
         try
         {
             File.Move(DownloadPath, ExePath);
+            if (OperatingSystem.IsLinux())
+            {
+                File.SetUnixFileMode(ExePath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                    UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                    UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            }
         }
         catch
         {

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
-using Windows.Devices.Geolocation;
 
 namespace DynamicIsland;
 
@@ -42,7 +41,6 @@ sealed class WeatherService
     static readonly TimeSpan PlaceTimeout = TimeSpan.FromSeconds(20);
     static readonly HttpClient Http = CreateClient();
 
-    Geolocator? _locator;
     DateTime _readAgainAt, _reportAt;
     bool _reading;
     int _moves;
@@ -141,21 +139,18 @@ sealed class WeatherService
         return Stage.Ready;
     }
 
-    async Task<BasicGeoposition?> LocateAsync()
+    async Task<(double Latitude, double Longitude)?> LocateAsync()
     {
-        if (Settings.Place is { } chosen) return new BasicGeoposition { Latitude = chosen.Latitude, Longitude = chosen.Longitude };
+        if (Settings.Place is { } chosen) return (chosen.Latitude, chosen.Longitude);
 
         try
         {
-            if (await Geolocator.RequestAccessAsync() != GeolocationAccessStatus.Allowed) return null;
-            _locator ??= new Geolocator { DesiredAccuracyInMeters = PlaceAccuracyMeters };
-            Geoposition found = await _locator.GetGeopositionAsync(PlaceAge, PlaceTimeout);
-            return found.Coordinate.Point.Position;
+            using var doc = JsonDocument.Parse(await Http.GetStringAsync("http://ip-api.com/json/?fields=lat,lon,status"));
+            if (doc.RootElement.TryGetProperty("lat", out var lat) && doc.RootElement.TryGetProperty("lon", out var lon))
+                return (lat.GetDouble(), lon.GetDouble());
         }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
+        catch { }
+        return null;
     }
 
     static Report Parse(JsonElement root)
