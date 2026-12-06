@@ -535,46 +535,71 @@ sealed class MediaService
             }
 
             string clean = CleanTrackTitle(title);
-            string query = Uri.EscapeDataString($"{artist} {clean}".Trim());
+            string[] queries = string.IsNullOrWhiteSpace(artist)
+                ? [clean]
+                : [$"{artist} {clean}".Trim(), clean];
 
             string? coverUrl = null;
-            try
+            foreach (string rawQuery in queries)
             {
-                string itunesUrl = $"https://itunes.apple.com/search?term={query}&entity=song&limit=1";
-                using var itunesResp = await WebCoverClient.GetAsync(itunesUrl);
-                if (itunesResp.IsSuccessStatusCode)
+                if (!string.IsNullOrEmpty(coverUrl) || string.IsNullOrWhiteSpace(rawQuery)) break;
+                string query = Uri.EscapeDataString(rawQuery);
+                try
                 {
-                    using var json = await JsonDocument.ParseAsync(await itunesResp.Content.ReadAsStreamAsync());
-                    if (json.RootElement.TryGetProperty("results", out var results) && results.GetArrayLength() > 0)
+                    string itunesUrl = $"https://itunes.apple.com/search?term={query}&entity=song&limit=1";
+                    using var itunesResp = await WebCoverClient.GetAsync(itunesUrl);
+                    if (itunesResp.IsSuccessStatusCode)
                     {
-                        var item = results[0];
-                        if (item.TryGetProperty("artworkUrl100", out var artProp))
+                        using var json = await JsonDocument.ParseAsync(await itunesResp.Content.ReadAsStreamAsync());
+                        if (json.RootElement.TryGetProperty("results", out var results) && results.GetArrayLength() > 0)
                         {
-                            coverUrl = artProp.GetString()?.Replace("100x100bb", "600x600bb");
+                            var item = results[0];
+                            if (item.TryGetProperty("artworkUrl100", out var artProp))
+                                coverUrl = artProp.GetString()?.Replace("100x100bb", "600x600bb");
                         }
                     }
                 }
+                catch { }
+
+                if (string.IsNullOrEmpty(coverUrl))
+                {
+                    try
+                    {
+                        string deezerUrl = $"https://api.deezer.com/search?limit=1&q={query}";
+                        using var deezerResp = await WebCoverClient.GetAsync(deezerUrl);
+                        if (deezerResp.IsSuccessStatusCode)
+                        {
+                            using var json = await JsonDocument.ParseAsync(await deezerResp.Content.ReadAsStreamAsync());
+                            if (json.RootElement.TryGetProperty("data", out var data) && data.GetArrayLength() > 0)
+                            {
+                                var item = data[0];
+                                if (item.TryGetProperty("album", out var album))
+                                {
+                                    if (album.TryGetProperty("cover_xl", out var cXl)) coverUrl = cXl.GetString();
+                                    else if (album.TryGetProperty("cover_big", out var cBig)) coverUrl = cBig.GetString();
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
             }
-            catch { }
 
             if (string.IsNullOrEmpty(coverUrl))
             {
                 try
                 {
-                    string deezerUrl = $"https://api.deezer.com/search?limit=1&q={query}";
-                    using var deezerResp = await WebCoverClient.GetAsync(deezerUrl);
-                    if (deezerResp.IsSuccessStatusCode)
+                    string ytQuery = Uri.EscapeDataString($"{clean} {artist}".Trim());
+                    using var req = new HttpRequestMessage(HttpMethod.Get, $"https://www.youtube.com/results?search_query={ytQuery}");
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+                    req.Headers.TryAddWithoutValidation("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.8");
+                    using var ytResp = await WebCoverClient.SendAsync(req);
+                    if (ytResp.IsSuccessStatusCode)
                     {
-                        using var json = await JsonDocument.ParseAsync(await deezerResp.Content.ReadAsStreamAsync());
-                        if (json.RootElement.TryGetProperty("data", out var data) && data.GetArrayLength() > 0)
-                        {
-                            var item = data[0];
-                            if (item.TryGetProperty("album", out var album))
-                            {
-                                if (album.TryGetProperty("cover_xl", out var cXl)) coverUrl = cXl.GetString();
-                                else if (album.TryGetProperty("cover_big", out var cBig)) coverUrl = cBig.GetString();
-                            }
-                        }
+                        string html = await ytResp.Content.ReadAsStringAsync();
+                        var match = Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_-]{11})\"");
+                        if (match.Success)
+                            coverUrl = $"https://i.ytimg.com/vi/{match.Groups[1].Value}/hqdefault.jpg";
                     }
                 }
                 catch { }

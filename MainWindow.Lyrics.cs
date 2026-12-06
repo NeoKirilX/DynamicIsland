@@ -134,7 +134,7 @@ public partial class MainWindow
         TimeSpan end = index + 1 < lines.Length ? lines[index + 1].Time : _media.Duration;
         double seconds = (end - at).TotalSeconds;
         bool wordless = Lyric.IsWordless(text);
-        bool named = (text.Length == 0 || wordless) && (index < 0 || seconds >= LyricGapSeconds || index >= lines.Length - 1 || seconds <= 0);
+        bool named = text.Length == 0 || wordless;
         if (ReferenceEquals(lines, _lyricLines) && index == _lyricIndex && (!named || title == _lyricTitle))
         {
             FillCompactLine(lines, index, at, named);
