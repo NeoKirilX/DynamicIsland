@@ -224,49 +224,72 @@ static class ComboEngine
                 continue;
             }
 
-            // Find run length with optional adlib skipping
-            int run = 1;
+            // Find run length with optional short-interruption / adlib skipping
+            int matchCount = 1;
+            int spanLen = 1;
             int check = idx + 1;
-            int skippedAdlibs = 0;
             while (check < expanded.Count)
             {
                 string rawNext = expanded[check].Text;
-                if (string.IsNullOrWhiteSpace(rawNext) || Lyric.IsWordless(rawNext)) break;
-
                 string nextNorm = NormalizePhrase(rawNext);
                 if (nextNorm == norm)
                 {
-                    run++;
+                    matchCount++;
+                    spanLen++;
                     check++;
+                    continue;
                 }
-                else if (ignoreAdlibs && check + 1 < expanded.Count && NormalizePhrase(expanded[check + 1].Text) == norm)
+
+                if (ignoreAdlibs)
                 {
-                    string candidate = CleanPhrase(rawNext, stripBrackets);
-                    if (candidate.Length > 0 && (candidate.Length <= 4 || (rawNext.StartsWith("(") && rawNext.EndsWith(")"))))
+                    // Allow 1-2 short/wordless/bracketed interruption lines (e.g. "1", "...", "(эй)") if the same phrase resumes
+                    int resumeAt = -1;
+                    for (int look = 1; look <= 2 && check + look < expanded.Count; look++)
                     {
-                        skippedAdlibs++;
-                        run++;
-                        check++;
+                        if (NormalizePhrase(expanded[check + look].Text) == norm)
+                        {
+                            resumeAt = check + look;
+                            break;
+                        }
                     }
-                    else break;
+                    if (resumeAt > check)
+                    {
+                        bool allShort = true;
+                        for (int k = check; k < resumeAt; k++)
+                        {
+                            string midRaw = expanded[k].Text;
+                            if (string.IsNullOrWhiteSpace(midRaw) || Lyric.IsWordless(midRaw)) continue;
+                            string midClean = CleanPhrase(midRaw, stripBrackets);
+                            bool isBracketed = midRaw.Trim().StartsWith("(") && midRaw.Trim().EndsWith(")");
+                            if (midClean.Length > 8 && !isBracketed)
+                            {
+                                allShort = false;
+                                break;
+                            }
+                        }
+                        if (allShort)
+                        {
+                            spanLen += resumeAt - check;
+                            check = resumeAt;
+                            continue;
+                        }
+                    }
                 }
-                else break;
+                break;
             }
 
-            if (run >= minRep)
+            if (matchCount >= minRep)
             {
                 int count = 1;
-                string fallbackPhrase = CleanPhrase(item.Text, stripBrackets);
-                for (int r = 0; r < run; r++)
+                for (int r = 0; r < spanLen; r++)
                 {
                     var cur = expanded[idx + r];
-                    string phrase = string.IsNullOrWhiteSpace(cur.Text) || Lyric.IsWordless(cur.Text)
-                        ? fallbackPhrase
-                        : cur.Text;
-                    if (string.IsNullOrWhiteSpace(phrase)) continue;
-                    result.Add(new LyricsService.Line(cur.Time, FormatBadge(phrase, count++, style, run)));
+                    if (NormalizePhrase(cur.Text) == norm)
+                        result.Add(new LyricsService.Line(cur.Time, FormatBadge(cur.Text, count++, style, matchCount)));
+                    else
+                        result.Add(new LyricsService.Line(cur.Time, cur.Text));
                 }
-                idx += run;
+                idx += spanLen;
             }
             else
             {
