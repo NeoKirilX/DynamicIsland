@@ -563,7 +563,11 @@ public partial class MainWindow : Window
     {
         _ticks++;
         Safely(PollVolume);
-        if (_ticks % HeadsetReadTicks == 1) Safely(() => ReadHeadset(_audio.Device));
+        if (_ticks % HeadsetReadTicks == 1)
+        {
+            Safely(() => ReadHeadset(_audio.Device));
+            Safely(ReadMouseBattery);
+        }
         Safely(() => UpdateLyric());
         Safely(UpdatePointerLyric);
         Safely(UpdateTimer);

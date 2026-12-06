@@ -242,6 +242,31 @@ public partial class MainWindow
         }
     }
 
+    int _mouseCharge = MouseBatteryService.Unknown;
+
+    async void ReadMouseBattery()
+    {
+        int level = await MouseBatteryService.ChargeAsync();
+        bool known = level >= 0;
+        if (!known && _mouseCharge >= 0) return;
+
+        bool low = known && level <= HeadsetLowPercent;
+        int was = _mouseCharge;
+        if (known) _mouseCharge = level;
+
+        InfoMouseRow.SetVisible(known);
+        PlayerMouse.SetVisible(known);
+        if (!known) return;
+
+        InfoMouse.Text = PlayerMouseText.Text = level + "%";
+        InfoMouse.Foreground = low ? _red : Brushes.White;
+        InfoMouseIcon.Fill = low ? _red : _dim;
+        PlayerMouseIcon.Fill = PlayerMouseText.Foreground = low ? _red : _dim;
+
+        if (was > HeadsetLowPercent && level <= HeadsetLowPercent)
+            Notify(Glyph.Mouse, _red, "Заряд мыши", $"Низкий заряд · {level}%", 5, true);
+    }
+
     void PollDoNotDisturb()
     {
         if (IsFocusUnsettled || Native.IsDoNotDisturbOn() is not bool quiet || quiet == _doNotDisturb) return;

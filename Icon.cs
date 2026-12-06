@@ -6,7 +6,7 @@ namespace DynamicIsland;
 
 public enum Glyph
 {
-    Mute, Quiet, Mid, Loud, Headphones, Speaker, Vpn, Offline, Wifi, Wired, Bell, Note, Battery, Minus, Plus, Chevron, Back,
+    Mute, Quiet, Mid, Loud, Headphones, Speaker, Mouse, Vpn, Offline, Wifi, Wired, Bell, Note, Battery, Minus, Plus, Chevron, Back,
     Timer, Gear, Lines, Quote, Sparkle, Rim, Expand, Windows, Power, Look, Size, Gap, Drop, Moon, Tray, Cross, Bolt, VpnOff, Bars, Update,
     Segments, Stars, Pointer, Record, Folder, Bulge, Sun, Cloud, CloudSun, CloudMoon, Rain, Snow, Storm, Fog, Qr, Pin, Location, Search,
     Check, PointerText, Parting, Cpu, Ram, Pulse, Clock, Swap,
@@ -296,6 +296,14 @@ public sealed class Icon : FrameworkElement
     static Geometry Outline(Glyph kind)
     {
         if (Outlines.TryGetValue(kind, out Geometry? outline)) return outline;
+        if (kind == Glyph.Mouse)
+        {
+            var g = Geometry.Parse("M7,3 H17 C18.5,3 19.5,4.2 19.5,6 V15 C19.5,19 16.5,21.5 12,21.5 C7.5,21.5 4.5,19 4.5,15 V6 C4.5,4.2 5.5,3 7,3 Z M12,6.5 V10");
+            var stroke = new Pen(Brushes.White, 1.6) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            outline = Placed(g.GetWidenedPathGeometry(stroke));
+            outline.Freeze();
+            return Outlines[kind] = outline;
+        }
         if (kind == Glyph.Cpu)
         {
             var g = Geometry.Parse("M6,6 H18 V18 H6 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22 M9.5,9.5 H14.5 V14.5 H9.5 Z");

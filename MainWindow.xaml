@@ -747,12 +747,18 @@
                     </StackPanel>
                     </local:Puddle>
 
-                    <StackPanel x:Name="PlayerHeadset" Orientation="Horizontal" Height="52" Margin="0,0,20,8"
-                                HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"
-                                Visibility="Collapsed">
-                        <local:Icon x:Name="PlayerHeadsetIcon" Kind="Headphones" Width="14" Height="14"
-                                    Fill="{StaticResource Dim}" VerticalAlignment="Center"/>
-                        <local:Digits x:Name="PlayerHeadsetText" FontSize="11" Foreground="{StaticResource Dim}" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" Height="52" Margin="0,0,20,8"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                        <StackPanel x:Name="PlayerMouse" Orientation="Horizontal" Margin="0,0,10,0" Visibility="Collapsed">
+                            <local:Icon x:Name="PlayerMouseIcon" Kind="Mouse" Width="14" Height="14"
+                                        Fill="{StaticResource Dim}" VerticalAlignment="Center"/>
+                            <local:Digits x:Name="PlayerMouseText" FontSize="11" Foreground="{StaticResource Dim}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel x:Name="PlayerHeadset" Orientation="Horizontal" Visibility="Collapsed">
+                            <local:Icon x:Name="PlayerHeadsetIcon" Kind="Headphones" Width="14" Height="14"
+                                        Fill="{StaticResource Dim}" VerticalAlignment="Center"/>
+                            <local:Digits x:Name="PlayerHeadsetText" FontSize="11" Foreground="{StaticResource Dim}" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <StackPanel x:Name="PlayerVolume" Orientation="Horizontal" Height="52" Margin="20,0,0,8"
@@ -795,6 +801,13 @@
                             <local:Icon x:Name="InfoHeadsetIcon" Kind="Headphones" Width="16" Height="16"
                                         Fill="{StaticResource Dim}" VerticalAlignment="Center"/>
                             <local:Digits x:Name="InfoHeadset" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"
+                                          VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel x:Name="InfoMouseRow" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0"
+                                    Visibility="Collapsed">
+                            <local:Icon x:Name="InfoMouseIcon" Kind="Mouse" Width="16" Height="16"
+                                        Fill="{StaticResource Dim}" VerticalAlignment="Center"/>
+                            <local:Digits x:Name="InfoMouse" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"
                                           VerticalAlignment="Center"/>
                         </StackPanel>
                         <StackPanel x:Name="InfoBatRow" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0"
