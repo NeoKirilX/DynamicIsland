@@ -273,8 +273,10 @@ public partial class MainWindow
 
     void ClockModeSegments_Changed(int index)
     {
+        int next = Math.Clamp(index, 0, 2);
+        if (next == _clockMode) return;
         int prev = _clockMode;
-        _clockMode = Math.Clamp(index, 0, 2);
+        _clockMode = next;
         if (_clockMode == 2) SyncAlarmUi();
         SyncClockMode(true, _clockMode >= prev ? 1 : -1);
     }
