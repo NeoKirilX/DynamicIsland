@@ -139,7 +139,7 @@ public partial class MainWindow
             return;
         }
         if (_ringing || _panel != Panel.None) SelectPanel(Panel.None);
-        else SelectPanel(IsMediaActive ? Panel.Player : _obs.Recording ? Panel.Record : IsClockActive ? Panel.Timer : Panel.Player);
+        else SelectPanel(IsMediaActive ? Panel.Player : _obs.Recording ? Panel.Record : _countdown.IsActive ? Panel.Timer : IsStopwatchActive ? Panel.Stopwatch : Panel.Player);
         UpdateView();
     }
 

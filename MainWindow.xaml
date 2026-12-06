@@ -546,6 +546,13 @@
                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"/>
                 </Grid>
 
+                <Grid x:Name="StopwatchView" Width="148" Height="34" HorizontalAlignment="Center" VerticalAlignment="Top">
+                    <local:Ring x:Name="StopwatchRing" Width="18" Height="18" Stroke="#0A84FF"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0"/>
+                    <local:Digits x:Name="StopwatchCompactText" Text="00:00" FontSize="13.5" FontWeight="SemiBold" Foreground="#0A84FF"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                </Grid>
+
                 <Grid x:Name="RecordView" Width="132" Height="34" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <Ellipse x:Name="RecordDot" Width="10" Height="10" Fill="{StaticResource Red}"
                              HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0"/>
@@ -872,6 +879,48 @@
                         <local:Digits x:Name="BigTimer" Text="25:00" FontSize="40" FontWeight="SemiBold"
                                       FontFamily="{StaticResource Display}"
                                       HorizontalAlignment="Right" Margin="0,-4,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <Grid x:Name="StopwatchBigView" Width="378" Height="96" HorizontalAlignment="Center" VerticalAlignment="Top">
+                    <local:Puddle Height="64" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButton}" Width="50" Height="50" Click="StopwatchToggle_Click">
+                            <Grid Width="44" Height="44">
+                                <local:Ring x:Name="BigStopwatchRing" Thickness="3" Stroke="#0A84FF" RenderTransformOrigin="0.5,0.5"/>
+                                <Ellipse Fill="#0A84FF" Margin="1" Opacity="0.24"/>
+                                <Path x:Name="StopwatchPauseIcon" Data="M1,1 H5 V15 H1 Z M10,1 H14 V15 H10 Z"
+                                      Fill="#0A84FF" Stroke="#0A84FF" StrokeThickness="2" StrokeLineJoin="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path x:Name="StopwatchPlayIcon" Data="M2,1 L13,8 L2,15 Z" Margin="3,0,0,0" Opacity="0"
+                                      Fill="#0A84FF" Stroke="#0A84FF" StrokeThickness="2" StrokeLineJoin="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Width="44" Height="44" Margin="6,0,0,0" Click="StopwatchLap_Click" ToolTip="Круг">
+                            <Grid Width="38" Height="38">
+                                <Ellipse Fill="#26FFFFFF" Margin="1"/>
+                                <local:Icon Kind="Plus" Width="15" Height="15" Fill="White"/>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Width="44" Height="44" Margin="6,0,0,0" Click="StopwatchCancel_Click" ToolTip="Сброс">
+                            <Grid Width="38" Height="38">
+                                <Ellipse Fill="#26FFFFFF" Margin="1"/>
+                                <Path Data="M1,1 L11,11 M11,1 L1,11" Stroke="White" StrokeThickness="2.2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                    </local:Puddle>
+                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,2">
+                        <TextBlock x:Name="BigStopwatchLabel" Text="Секундомер" FontSize="12"
+                                   Foreground="#0A84FF" Opacity="0.88" HorizontalAlignment="Right"/>
+                        <local:Digits x:Name="BigStopwatch" Text="00:00.0" FontSize="38" FontWeight="SemiBold"
+                                      Foreground="#0A84FF" FontFamily="{StaticResource Display}"
+                                      HorizontalAlignment="Right" Margin="0,-4,0,0"/>
+                        <TextBlock x:Name="BigStopwatchLapInfo" Text="" FontSize="11" Foreground="{StaticResource Dim}"
+                                   HorizontalAlignment="Right" Margin="0,-2,0,0" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
 
@@ -2254,6 +2303,12 @@
                     <local:Ring x:Name="BubbleRing" Width="16" Height="16"
                                 HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     <local:Digits x:Name="BubbleText" Text="25:00" FontSize="12.5" FontWeight="SemiBold"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                </Grid>
+                <Grid x:Name="BubbleStopwatch" HorizontalAlignment="Left">
+                    <local:Ring x:Name="BubbleStopwatchRing" Width="16" Height="16" Stroke="#0A84FF"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <local:Digits x:Name="BubbleStopwatchText" Text="00:00" FontSize="12.5" FontWeight="SemiBold" Foreground="#0A84FF"
                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 </Grid>
                 <Grid x:Name="BubbleUpdate" HorizontalAlignment="Left" Visibility="Collapsed">

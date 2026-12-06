@@ -26,7 +26,7 @@ public partial class MainWindow
     readonly SolidColorBrush _timerTint;
 
     bool IsStopwatchActive => _stopwatch.IsRunning || _stopwatch.Elapsed > TimeSpan.Zero;
-    bool IsClockActive => _countdown.IsActive || IsStopwatchActive;
+    bool _swPauseIconShown = true;
     readonly ScaleTransform _ringPulse = new(1, 1), _bigTimerPulse = new(1, 1);
     bool _ringing, _urgent;
     bool _pauseIconShown = true;
@@ -317,36 +317,41 @@ public partial class MainWindow
     void UpdateStopwatch()
     {
         TimeSpan e = _stopwatch.Elapsed;
-        string text = e.TotalHours >= 1
+        string fullText = e.TotalHours >= 1
             ? $"{(int)e.TotalHours}:{e.Minutes:00}:{e.Seconds:00}"
             : $"{e.Minutes:00}:{e.Seconds:00}.{e.Milliseconds / 100}";
-        StopwatchText.Text = text;
+        string compactText = e.TotalHours >= 1
+            ? $"{(int)e.TotalHours}:{e.Minutes:00}:{e.Seconds:00}"
+            : $"{e.Minutes:00}:{e.Seconds:00}";
+
+        StopwatchText.Text = BigStopwatch.Text = fullText;
         StopwatchToggleBtn.Content = _stopwatch.IsRunning ? "Пауза" : (e > TimeSpan.Zero ? "Продолжить" : "Старт");
+
+        if (_stopwatch.IsRunning != _swPauseIconShown)
+        {
+            _swPauseIconShown = _stopwatch.IsRunning;
+            SwapIcons(_stopwatch.IsRunning ? StopwatchPlayIcon : StopwatchPauseIcon, _stopwatch.IsRunning ? StopwatchPauseIcon : StopwatchPlayIcon, StopwatchBigView.IsVisible);
+        }
+
+        double ringProgress = (e.TotalSeconds % 60.0) / 60.0;
+        StopwatchRing.Progress = BubbleStopwatchRing.Progress = BigStopwatchRing.Progress = ringProgress;
+        StopwatchCompactText.Text = BubbleStopwatchText.Text = compactText;
+        StopwatchCompactText.Opacity = BubbleStopwatchText.Opacity = BigStopwatch.Opacity = _stopwatch.IsRunning ? 1 : PausedOpacity;
+
+        if (IsStopwatchActive)
+        {
+            double targetW = e.TotalHours >= 1 ? 98 : StopwatchBubbleWidth;
+            if (_stopwatchBubbleWidth.Target != targetW)
+            {
+                _stopwatchBubbleWidth.Target = targetW;
+                if (_bubbleSplit.Value < BarelyVisible) _stopwatchBubbleWidth.Snap(targetW);
+            }
+        }
 
         if (!_countdown.IsActive)
         {
-            if (IsStopwatchActive)
-            {
-                MenuTimer.Text = text;
-                TimerText.Text = BubbleText.Text = text;
-                TimerText.Opacity = BubbleText.Opacity = _stopwatch.IsRunning ? 1 : PausedOpacity;
-                TimerRing.Progress = BubbleRing.Progress = (e.TotalSeconds % 60.0) / 60.0;
-                double targetW = e.TotalHours >= 1 ? 98 : TimerBubbleWidth;
-                if (_timerBubbleWidth.Target != targetW)
-                {
-                    _timerBubbleWidth.Target = targetW;
-                    if (_bubbleSplit.Value < BarelyVisible) _timerBubbleWidth.Snap(targetW);
-                }
-                if (_view != View.TimerSet && _timerTint.Color != StopwatchBlue.Color)
-                {
-                    _timerTint.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(StopwatchBlue.Color, Ms(200)));
-                    SyncRim();
-                }
-            }
-            else
-            {
-                MenuTimer.Text = Settings.AlarmEnabled ? $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}" : "";
-            }
+            if (IsStopwatchActive) MenuTimer.Text = compactText;
+            else MenuTimer.Text = Settings.AlarmEnabled ? $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}" : "";
         }
     }
 
@@ -366,6 +371,9 @@ public partial class MainWindow
         _laps.Insert(0, _stopwatch.Elapsed);
         if (_laps.Count > 3) _laps.RemoveAt(_laps.Count - 1);
         StopwatchLapsText.Text = string.Join("   ·   ", _laps.Select((t, i) => $"#{_lapTotal - i} {t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds / 100}"));
+        var last = _laps[0];
+        BigStopwatchLapInfo.Text = $"Круг #{_lapTotal} · {last.Minutes:00}:{last.Seconds:00}.{last.Milliseconds / 100}";
+        BigStopwatchLapInfo.Visibility = Visibility.Visible;
     }
 
     void StopwatchReset_Click(object sender, RoutedEventArgs e)
@@ -374,8 +382,23 @@ public partial class MainWindow
         _laps.Clear();
         _lapTotal = 0;
         StopwatchLapsText.Text = "Кругов пока нет";
+        BigStopwatchLapInfo.Text = "";
+        BigStopwatchLapInfo.Visibility = Visibility.Collapsed;
         UpdateStopwatch();
         UpdateView();
+        UpdateTargets();
+    }
+
+    void StopwatchCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _stopwatch.Reset();
+        _laps.Clear();
+        _lapTotal = 0;
+        StopwatchLapsText.Text = "Кругов пока нет";
+        BigStopwatchLapInfo.Text = "";
+        BigStopwatchLapInfo.Visibility = Visibility.Collapsed;
+        UpdateStopwatch();
+        ShowPanel(Panel.None);
         UpdateTargets();
     }
 
@@ -470,6 +493,7 @@ public partial class MainWindow
         var parts = new List<(double Width, Panel Panel)>();
         if (_bubbleRecord.Target > 0) parts.Add((_recordBubbleWidth.Target, Panel.Record));
         if (_bubbleTimer.Target > 0) parts.Add((_timerBubbleWidth.Target, Panel.Timer));
+        if (_bubbleStopwatch.Target > 0) parts.Add((_stopwatchBubbleWidth.Target, Panel.Stopwatch));
         if (_bubbleUpdate.Target > 0) parts.Add((56, Panel.Update));
         if (_bubbleShelf.Target > 0) parts.Add((_shelfBubbleWidth.Value, Panel.Shelf));
         double end = 0;

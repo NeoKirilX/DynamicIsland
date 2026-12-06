@@ -194,6 +194,7 @@ public partial class MainWindow
         return _view switch
         {
             View.Timer or View.TimerBig or View.TimerSet => [_timerTint.Color],
+            View.Stopwatch or View.StopwatchBig => [StopwatchBlue.Color],
             View.Record or View.RecordBig => [_recordTint.Color],
             View.Weather or View.Place when _weather.Now is { } report => [WeatherColor(report.Sky, report.Night)],
             View.Charge => [_green.Color],

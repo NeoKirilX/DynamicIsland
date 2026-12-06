@@ -13,9 +13,9 @@ namespace DynamicIsland;
 
 public partial class MainWindow : Window
 {
-    enum View { Idle, Media, Timer, Record, Volume, Charge, Headset, Focus, Toast, Notice, MediaBig, IdleBig, TimerBig, TimerSet, RecordBig, RecordSet, Menu, Settings, Look, Shelf, Weather, Place, Qr, Update, Lyrics, Notifications, Loading }
+    enum View { Idle, Media, Timer, Stopwatch, Record, Volume, Charge, Headset, Focus, Toast, Notice, MediaBig, IdleBig, TimerBig, StopwatchBig, TimerSet, RecordBig, RecordSet, Menu, Settings, Look, Shelf, Weather, Place, Qr, Update, Lyrics, Notifications, Loading }
 
-    enum Panel { None, Player, Timer, TimerSet, Record, Menu, Settings, Look, Shelf, Weather, Place, Qr, Update, Lyrics, Notifications }
+    enum Panel { None, Player, Timer, Stopwatch, TimerSet, Record, Menu, Settings, Look, Shelf, Weather, Place, Qr, Update, Lyrics, Notifications }
 
     readonly record struct PillShape(double Width, double Height, double Radius);
 
@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         [View.Idle] = new(118, 34, 17),
         [View.Media] = new(210, 34, 17),
         [View.Timer] = new(132, 34, 17),
+        [View.Stopwatch] = new(132, 34, 17),
         [View.Record] = new(132, 34, 17),
         [View.Volume] = new(250, 34, 17),
         [View.Charge] = new(230, 34, 17),
@@ -34,6 +35,7 @@ public partial class MainWindow : Window
         [View.MediaBig] = new(380, PlayerHeight, 40),
         [View.IdleBig] = new(320, 164, 38),
         [View.TimerBig] = new(368, 96, 32),
+        [View.StopwatchBig] = new(378, 96, 32),
         [View.TimerSet] = new(320, 258, 38),
         [View.RecordBig] = new(370, 96, 32),
         [View.RecordSet] = new(320, 92, 40),
@@ -122,6 +124,7 @@ public partial class MainWindow : Window
             [View.Idle] = IdleView,
             [View.Media] = MediaView,
             [View.Timer] = TimerView,
+            [View.Stopwatch] = StopwatchView,
             [View.Record] = RecordView,
             [View.Volume] = VolumeView,
             [View.Charge] = ChargeView,
@@ -132,6 +135,7 @@ public partial class MainWindow : Window
             [View.MediaBig] = MediaBigView,
             [View.IdleBig] = IdleBigView,
             [View.TimerBig] = TimerBigView,
+            [View.StopwatchBig] = StopwatchBigView,
             [View.TimerSet] = TimerSetView,
             [View.RecordBig] = RecordBigView,
             [View.RecordSet] = RecordSetView,
@@ -158,7 +162,7 @@ public partial class MainWindow : Window
         _spotSprings = [_coverLeft, _coverTop, _coverSize, _barsRight, _barsCenterY, _barsWidth, _barsHeight, _barsOpen];
         _springs =
         [
-            _width, _height, _radius, _notchBlend, _scale, _offsetY, _userScale, _topGap, _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _bubbleUpdate, _shelfBubbleWidth, _timerBubbleWidth, _recordBubbleWidth,
+            _width, _height, _radius, _notchBlend, _scale, _offsetY, _userScale, _topGap, _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleStopwatch, _bubbleShelf, _bubbleUpdate, _shelfBubbleWidth, _timerBubbleWidth, _stopwatchBubbleWidth, _recordBubbleWidth,
             _shelfScroll, _lookScroll, _settingsScroll, _updateNotesScroll, _volumeOvershoot, _leanX, _leanExpandLeft, _leanExpandRight, _coverScale, _coverSnapX, _coverSnapY, _lyricSnapX, _lyricSnapY,
             _pullHandleAlpha, _pullHandleWidth, _pullHandleHeight, _pullHandleOffsetY, _pullHandleDriftX, .. _spotSprings,
         ];
@@ -375,13 +379,15 @@ public partial class MainWindow : Window
     double BubbleExtraWidth()
     {
         if (!Settings.Notch) return 0;
-        double record = _obs.Recording && _view != View.Record ? _recordBubbleWidth.Target : 0;
-        double timer = IsClockActive && _view != View.Timer ? _timerBubbleWidth.Target : 0;
-        double update = _updateBadgeAvailable && _view != View.Update ? 56 : 0;
-        double shelf = _shelf.Items.Count > 0 ? _shelfBubbleWidth.Target : 0;
-        double seams = (record > 0 && timer > 0 ? 1 : 0) + (timer > 0 && shelf > 0 ? 1 : 0) + ((record > 0 || timer > 0 || shelf > 0) && update > 0 ? 1 : 0);
-        double extra = record + timer + update + shelf - (seams * BubbleOverlap);
-        return extra > 0 ? extra + 12 : 0;
+        double sum = 0;
+        int count = 0;
+        if (_obs.Recording && _view != View.Record) { sum += _recordBubbleWidth.Target; count++; }
+        if (_countdown.IsActive && _view != View.Timer) { sum += _timerBubbleWidth.Target; count++; }
+        if (IsStopwatchActive && _view != View.Stopwatch) { sum += _stopwatchBubbleWidth.Target; count++; }
+        if (_updateBadgeAvailable && _view != View.Update) { sum += 56; count++; }
+        if (_shelf.Items.Count > 0) { sum += _shelfBubbleWidth.Target; count++; }
+        if (count == 0) return 0;
+        return sum - ((count - 1) * BubbleOverlap) + 12;
     }
 
     IntPtr OnShellMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -607,10 +613,11 @@ public partial class MainWindow : Window
             Panel.TimerSet => View.TimerSet,
             Panel.Record => _obs.Recording ? View.RecordBig : View.RecordSet,
             Panel.Timer when _countdown.IsActive => View.TimerBig,
-            Panel.Timer when IsStopwatchActive => View.TimerSet,
+            Panel.Stopwatch when IsStopwatchActive => View.StopwatchBig,
+            Panel.Stopwatch => View.TimerSet,
             Panel.Timer or Panel.Player => _media.HasTrack ? View.MediaBig : View.IdleBig,
             _ => _transientView ?? (_updater.State == Updater.Stage.Loading ? View.Loading
-                : IsMediaActive ? View.Media : _obs.Recording ? View.Record : IsClockActive ? View.Timer : View.Idle),
+                : IsMediaActive ? View.Media : _obs.Recording ? View.Record : _countdown.IsActive ? View.Timer : IsStopwatchActive ? View.Stopwatch : View.Idle),
         };
         return target == View.Toast && !_media.HasTrack ? View.Idle : target;
     }
@@ -688,9 +695,11 @@ public partial class MainWindow : Window
     {
         View.Idle => PillShapes[view] with { Width = (HasIdleWeather ? 172 : 118) + BubbleExtraWidth() },
         View.Media => PillShapes[view] with { Width = _compactMediaWidth + BubbleExtraWidth() },
-        View.Timer => PillShapes[view] with { Width = ((_countdown.IsActive ? _countdown.Remaining.TotalHours >= 1 : _stopwatch.Elapsed.TotalHours >= 1) ? 148 : 132) + BubbleExtraWidth() },
+        View.Timer => PillShapes[view] with { Width = (_countdown.Remaining.TotalHours >= 1 ? 148 : 132) + BubbleExtraWidth() },
+        View.Stopwatch => PillShapes[view] with { Width = (_stopwatch.Elapsed.TotalHours >= 1 ? 148 : 132) + BubbleExtraWidth() },
         View.Record => PillShapes[view] with { Width = PillShapes[view].Width + BubbleExtraWidth() },
         View.TimerBig => PillShapes[view] with { Width = _countdown.Remaining.TotalHours >= 1 ? 368 : 340 },
+        View.StopwatchBig => PillShapes[view] with { Width = _stopwatch.Elapsed.TotalHours >= 1 ? 378 : 352 },
         View.RecordBig => PillShapes[view] with { Width = _obs.Elapsed.TotalHours >= 1 ? 376 : 350 },
         View.MediaBig when _playerHasLyricRoom => PillShapes[view] with { Height = PlayerHeight + PlayerLyricsHeight },
         View.RecordSet => PillShapes[view] with { Width = RecordSetView.Width },

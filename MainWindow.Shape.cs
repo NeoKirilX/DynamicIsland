@@ -15,7 +15,7 @@ public partial class MainWindow
     const double BubbleGap = 7;
     const double BubbleTuckFactor = 1.6;
     const double BubbleVisibleSplit = 0.01, BubbleClickableSplit = 0.75;
-    const double RecordBubbleWidth = 78, TimerBubbleWidth = 78, ShelfBubbleWidth = 54;
+    const double RecordBubbleWidth = 78, TimerBubbleWidth = 78, StopwatchBubbleWidth = 78, ShelfBubbleWidth = 54;
     const double BubbleOverlap = 11;
     const double ShelfBubblePadding = 13, ShelfBubblePaddingWithTimer = 10;
     const double MinViewScale = 0.5, MaxViewScale = 1.15;
@@ -40,7 +40,7 @@ public partial class MainWindow
     readonly Spring _userScale = new(Settings.Scale / 100.0, 240, 26), _topGap = new(Settings.Gap, 240, 26);
     readonly Spring _bubbleSplit = new(0), _bubbleScale = new(1, 320, 20);
     readonly Spring _lyricSnapX = new(0, 200, 28), _lyricSnapY = new(0, 200, 28);
-    readonly Spring _bubbleRecord = new(0, 260, 24), _bubbleTimer = new(0, 260, 24), _bubbleShelf = new(0, 260, 24), _bubbleUpdate = new(0, 260, 24), _shelfBubbleWidth = new(ShelfBubbleWidth, 260, 24), _timerBubbleWidth = new(TimerBubbleWidth, 260, 24), _recordBubbleWidth = new(RecordBubbleWidth, 260, 24);
+    readonly Spring _bubbleRecord = new(0, 260, 24), _bubbleTimer = new(0, 260, 24), _bubbleStopwatch = new(0, 260, 24), _bubbleShelf = new(0, 260, 24), _bubbleUpdate = new(0, 260, 24), _shelfBubbleWidth = new(ShelfBubbleWidth, 260, 24), _timerBubbleWidth = new(TimerBubbleWidth, 260, 24), _stopwatchBubbleWidth = new(StopwatchBubbleWidth, 260, 24), _recordBubbleWidth = new(RecordBubbleWidth, 260, 24);
     readonly Spring _pullHandleAlpha = new(0, 680, 52), _pullHandleWidth = new(PullHandleHiddenWidth, 500, 38), _pullHandleHeight = new(PullHandleHiddenHeight, 500, 38);
     readonly Spring _pullHandleOffsetY = new(PullHandleHiddenOffsetY, 500, 38), _pullHandleDriftX = new(0, 500, 38);
     readonly BlurEffect _motionBlur = new() { Radius = 0, RenderingBias = RenderingBias.Performance };
@@ -203,9 +203,11 @@ public partial class MainWindow
     void UpdateBubbleTargets(bool compact)
     {
         bool record = _obs.Recording && _view != View.Record;
-        bool timer = IsClockActive && _view != View.Timer, shelf = _shelf.Items.Count > 0;
+        bool timer = _countdown.IsActive && _view != View.Timer;
+        bool stopwatch = IsStopwatchActive && _view != View.Stopwatch;
+        bool shelf = _shelf.Items.Count > 0;
         bool update = _updateBadgeAvailable && _view != View.Update;
-        bool split = compact && (record || timer || shelf || update);
+        bool split = compact && (record || timer || stopwatch || shelf || update);
         _bubbleSplit.Target = split ? 1 : 0;
         if (compact) _bubbleSplit.Tune(140, 17);
         else _bubbleSplit.Tune(300, 30);
@@ -213,17 +215,21 @@ public partial class MainWindow
 
         _bubbleRecord.Target = record ? 1 : 0;
         _bubbleTimer.Target = timer ? 1 : 0;
+        _bubbleStopwatch.Target = stopwatch ? 1 : 0;
         _bubbleShelf.Target = shelf ? 1 : 0;
         _bubbleUpdate.Target = update ? 1 : 0;
-        if (timer) _timerBubbleWidth.Target = (_countdown.IsActive ? _countdown.Remaining.TotalHours >= 1 : _stopwatch.Elapsed.TotalHours >= 1) ? 98 : TimerBubbleWidth;
+        if (timer) _timerBubbleWidth.Target = _countdown.Remaining.TotalHours >= 1 ? 98 : TimerBubbleWidth;
+        if (stopwatch) _stopwatchBubbleWidth.Target = _stopwatch.Elapsed.TotalHours >= 1 ? 98 : StopwatchBubbleWidth;
         if (shelf) _shelfBubbleWidth.Target = MeasureShelfBubble();
         if (_bubbleSplit.Value >= BarelyVisible) return;
 
         _bubbleRecord.Snap(_bubbleRecord.Target);
         _bubbleTimer.Snap(_bubbleTimer.Target);
+        _bubbleStopwatch.Snap(_bubbleStopwatch.Target);
         _bubbleShelf.Snap(_bubbleShelf.Target);
         _bubbleUpdate.Snap(_bubbleUpdate.Target);
         _timerBubbleWidth.Snap(_timerBubbleWidth.Target);
+        _stopwatchBubbleWidth.Snap(_stopwatchBubbleWidth.Target);
         _shelfBubbleWidth.Snap(_shelfBubbleWidth.Target);
     }
 
@@ -463,33 +469,62 @@ public partial class MainWindow
     void PlaceBubble(Rect pill, double r, double scale)
     {
         double split = _bubbleSplit.Value, bubble = Math.Max(_bubbleScale.Value, MinScale);
-        double record = Math.Max(_bubbleRecord.Value, 0), timer = Math.Max(_bubbleTimer.Value, 0), shelf = Math.Max(_bubbleShelf.Value, 0);
-        double update = Math.Max(_bubbleUpdate.Value, 0);
-        double seams = record * timer + timer * shelf + record * shelf * (1 - Math.Clamp(timer, 0, 1)) + (record > 0 || timer > 0 || shelf > 0 ? update : 0);
+        double record = Math.Clamp(_bubbleRecord.Value, 0, 1);
+        double timer = Math.Clamp(_bubbleTimer.Value, 0, 1);
+        double stopwatch = Math.Clamp(_bubbleStopwatch.Value, 0, 1);
+        double update = Math.Clamp(_bubbleUpdate.Value, 0, 1);
+        double shelf = Math.Clamp(_bubbleShelf.Value, 0, 1);
+
         double recordWidth = _recordBubbleWidth.Value;
         double timerWidth = _timerBubbleWidth.Value;
+        double stopwatchWidth = _stopwatchBubbleWidth.Value;
         double updateWidth = 56;
-        double wide = Math.Max(recordWidth * record + timerWidth * timer + _shelfBubbleWidth.Value * shelf + updateWidth * update - BubbleOverlap * seams, Bubble.Height);
-        bool hasBubble = (_obs.Recording && _view != View.Record) || (IsClockActive && _view != View.Timer) || (_shelf.Items.Count > 0) || (_updateBadgeAvailable && _view != View.Update);
+        double shelfWidth = _shelfBubbleWidth.Value;
+
+        double seams = Math.Max(record + timer + stopwatch + update + shelf - 1, 0);
+        double wide = Math.Max(
+            recordWidth * record + timerWidth * timer + stopwatchWidth * stopwatch + updateWidth * update + shelfWidth * shelf - BubbleOverlap * seams,
+            Bubble.Height);
+        bool hasBubble = (_obs.Recording && _view != View.Record)
+            || (_countdown.IsActive && _view != View.Timer)
+            || (IsStopwatchActive && _view != View.Stopwatch)
+            || (_shelf.Items.Count > 0)
+            || (_updateBadgeAvailable && _view != View.Update);
         bool apart = split > BubbleVisibleSplit;
         bool showBubble = hasBubble && apart;
         Bubble.SetVisible(showBubble);
         Bubble.Width = wide;
         BubbleBody.Opacity = Math.Clamp(split * 4 - 3, 0, 1);
         Bubble.IsHitTestVisible = split > BubbleClickableSplit;
+
+        double x = 0;
+        BubbleRecord.SetVisible(record > 0.02);
         BubbleRecord.Width = Math.Max(recordWidth - 2, 0);
-        BubbleTimer.Width = Math.Max(timerWidth - 2, 0);
         BubbleRecord.Opacity = Math.Clamp(record * 2 - 1, 0, 1);
+        BubbleRecord.Margin = new Thickness(x, 0, 0, 0);
+        x += (recordWidth - BubbleOverlap) * record;
+
+        BubbleTimer.SetVisible(timer > 0.02);
+        BubbleTimer.Width = Math.Max(timerWidth - 2, 0);
         BubbleTimer.Opacity = Math.Clamp(timer * 2 - 1, 0, 1);
-        BubbleTimer.Margin = new Thickness((recordWidth - BubbleOverlap) * record, 0, 0, 0);
-        BubbleShelf.Opacity = Math.Clamp(shelf * 2 - 1, 0, 1);
-        BubbleShelf.Margin = new Thickness(0, 0, ShelfBubblePadding + (ShelfBubblePaddingWithTimer - ShelfBubblePadding) * Math.Clamp(Math.Max(timer, record), 0, 1), 0);
+        BubbleTimer.Margin = new Thickness(x, 0, 0, 0);
+        x += (timerWidth - BubbleOverlap) * timer;
+
+        BubbleStopwatch.SetVisible(stopwatch > 0.02);
+        BubbleStopwatch.Width = Math.Max(stopwatchWidth - 2, 0);
+        BubbleStopwatch.Opacity = Math.Clamp(stopwatch * 2 - 1, 0, 1);
+        BubbleStopwatch.Margin = new Thickness(x, 0, 0, 0);
+        x += (stopwatchWidth - BubbleOverlap) * stopwatch;
 
         BubbleUpdate.SetVisible(update > 0.02);
-        BubbleUpdate.Opacity = Math.Clamp(update * 2 - 1, 0, 1);
         BubbleUpdate.Width = updateWidth;
-        double prevWidth = (recordWidth - BubbleOverlap) * record + (timerWidth - BubbleOverlap) * timer;
-        BubbleUpdate.Margin = new Thickness(prevWidth, 0, 0, 0);
+        BubbleUpdate.Opacity = Math.Clamp(update * 2 - 1, 0, 1);
+        BubbleUpdate.Margin = new Thickness(x, 0, 0, 0);
+
+        bool hasLeftOfShelf = record > 0 || timer > 0 || stopwatch > 0 || update > 0;
+        BubbleShelf.SetVisible(shelf > 0.02);
+        BubbleShelf.Opacity = Math.Clamp(shelf * 2 - 1, 0, 1);
+        BubbleShelf.Margin = new Thickness(0, 0, hasLeftOfShelf ? ShelfBubblePaddingWithTimer : ShelfBubblePadding, 0);
 
         bool splitLeft = Settings.IslandAlign == IslandAlign.Right;
 
