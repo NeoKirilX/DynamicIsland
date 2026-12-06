@@ -17,11 +17,16 @@ public partial class MainWindow
     static readonly TimeSpan RingPeriod = TimeSpan.FromSeconds(1.5);
     static readonly TimeSpan RingSwingTime = TimeSpan.FromSeconds(0.8);
 
+    static readonly SolidColorBrush StopwatchBlue = Shades.Frozen(new SolidColorBrush(Color.FromRgb(10, 132, 255)));
+
     readonly Countdown _countdown = new();
     readonly Alarm _alarm = new();
     readonly System.Diagnostics.Stopwatch _stopwatch = new();
     readonly List<TimeSpan> _laps = new();
     readonly SolidColorBrush _timerTint;
+
+    bool IsStopwatchActive => _stopwatch.IsRunning || _stopwatch.Elapsed > TimeSpan.Zero;
+    bool IsClockActive => _countdown.IsActive || IsStopwatchActive;
     readonly ScaleTransform _ringPulse = new(1, 1), _bigTimerPulse = new(1, 1);
     bool _ringing, _urgent;
     bool _pauseIconShown = true;
@@ -244,6 +249,7 @@ public partial class MainWindow
 
     void TimerRow_Click(object sender, RoutedEventArgs e)
     {
+        if (!_countdown.IsActive && IsStopwatchActive) _clockMode = 1;
         SyncClockMode();
         SyncAlarmUi();
         UpdateStopwatch();
@@ -260,15 +266,20 @@ public partial class MainWindow
         StopwatchModePanel.Visibility = _clockMode == 1 ? Visibility.Visible : Visibility.Collapsed;
         AlarmModePanel.Visibility = _clockMode == 2 ? Visibility.Visible : Visibility.Collapsed;
 
-        Brush activeBack = Shades.Frozen(new SolidColorBrush(_orange.Color.WithAlpha(0.24)));
+        SolidColorBrush[] tabColors = [_orange, StopwatchBlue, _green];
         Button[] tabs = [ClockTabTimer, ClockTabStopwatch, ClockTabAlarm];
         for (int i = 0; i < tabs.Length; i++)
         {
             bool picked = i == _clockMode;
-            if (picked) tabs[i].Background = activeBack;
+            if (picked) tabs[i].Background = Shades.Frozen(new SolidColorBrush(tabColors[i].Color.WithAlpha(0.24)));
             else tabs[i].ClearValue(BackgroundProperty);
-            tabs[i].Foreground = picked ? _orange : Brushes.White;
+            tabs[i].Foreground = picked ? tabColors[i] : Brushes.White;
             tabs[i].FontWeight = picked ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        if (!_countdown.IsActive)
+        {
+            _timerTint.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(tabColors[_clockMode].Color, Ms(220)));
+            SyncRim();
         }
     }
 
@@ -280,14 +291,31 @@ public partial class MainWindow
             : $"{e.Minutes:00}:{e.Seconds:00}.{e.Milliseconds / 100}";
         StopwatchText.Text = text;
         StopwatchToggleBtn.Content = _stopwatch.IsRunning ? "Пауза" : (e > TimeSpan.Zero ? "Продолжить" : "Старт");
+
         if (!_countdown.IsActive)
         {
-            if (_stopwatch.IsRunning || e > TimeSpan.Zero)
+            if (IsStopwatchActive)
+            {
                 MenuTimer.Text = text;
-            else if (Settings.AlarmEnabled)
-                MenuTimer.Text = $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}";
+                TimerText.Text = BubbleText.Text = text;
+                TimerText.Opacity = BubbleText.Opacity = _stopwatch.IsRunning ? 1 : PausedOpacity;
+                TimerRing.Progress = BubbleRing.Progress = (e.TotalSeconds % 60.0) / 60.0;
+                double targetW = e.TotalHours >= 1 ? 98 : TimerBubbleWidth;
+                if (_timerBubbleWidth.Target != targetW)
+                {
+                    _timerBubbleWidth.Target = targetW;
+                    if (_bubbleSplit.Value < BarelyVisible) _timerBubbleWidth.Snap(targetW);
+                }
+                if (_view != View.TimerSet && _timerTint.Color != StopwatchBlue.Color)
+                {
+                    _timerTint.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(StopwatchBlue.Color, Ms(200)));
+                    SyncRim();
+                }
+            }
             else
-                MenuTimer.Text = "";
+            {
+                MenuTimer.Text = Settings.AlarmEnabled ? $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}" : "";
+            }
         }
     }
 
@@ -296,6 +324,8 @@ public partial class MainWindow
         if (_stopwatch.IsRunning) _stopwatch.Stop();
         else _stopwatch.Start();
         UpdateStopwatch();
+        UpdateView();
+        UpdateTargets();
     }
 
     void StopwatchLap_Click(object sender, RoutedEventArgs e)
@@ -314,6 +344,8 @@ public partial class MainWindow
         _lapTotal = 0;
         StopwatchLapsText.Text = "Кругов пока нет";
         UpdateStopwatch();
+        UpdateView();
+        UpdateTargets();
     }
 
     void AdjustAlarmMinutes(int delta)
@@ -329,16 +361,16 @@ public partial class MainWindow
     {
         AlarmText.Text = $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}";
         AlarmStatusText.Text = Settings.AlarmEnabled ? $"Включён на {Settings.AlarmHour:00}:{Settings.AlarmMinute:00}" : "Выключен";
-        AlarmStatusText.Foreground = Settings.AlarmEnabled ? _orange : (Brush)FindResource("Dim");
+        AlarmStatusText.Foreground = Settings.AlarmEnabled ? _green : (Brush)FindResource("Dim");
         AlarmToggleBtn.Content = Settings.AlarmEnabled ? "Выключить будильник" : "Включить будильник";
         if (Settings.AlarmEnabled)
         {
-            AlarmToggleBtn.Background = Shades.Frozen(new SolidColorBrush(_orange.Color.WithAlpha(0.24)));
-            AlarmToggleBtn.Foreground = _orange;
+            AlarmToggleBtn.Background = Shades.Frozen(new SolidColorBrush(_green.Color.WithAlpha(0.24)));
+            AlarmToggleBtn.Foreground = _green;
         }
         else
         {
-            AlarmToggleBtn.Background = _orange;
+            AlarmToggleBtn.Background = _green;
             AlarmToggleBtn.Foreground = Brushes.Black;
         }
     }

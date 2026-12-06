@@ -864,12 +864,6 @@
 
                 <Grid x:Name="TimerSetView" Width="320" Height="258" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <StackPanel Margin="14,12,14,0">
-                        <UniformGrid Rows="1" Margin="0,0,0,8">
-                            <Button x:Name="ClockTabTimer" Style="{StaticResource ChipButton}" Height="26" Content="Таймер" Click="ClockTabTimer_Click"/>
-                            <Button x:Name="ClockTabStopwatch" Style="{StaticResource ChipButton}" Height="26" Content="Секундомер" Click="ClockTabStopwatch_Click"/>
-                            <Button x:Name="ClockTabAlarm" Style="{StaticResource ChipButton}" Height="26" Content="Будильник" Click="ClockTabAlarm_Click"/>
-                        </UniformGrid>
-
                         <StackPanel x:Name="TimerModePanel">
                         <Grid Margin="6,0,6,6">
                             <TextBlock Style="{StaticResource Caption}" Text="ТАЙМЕР" VerticalAlignment="Center"/>
@@ -917,13 +911,16 @@
                         </StackPanel>
 
                         <StackPanel x:Name="StopwatchModePanel" Visibility="Collapsed">
-                            <local:Puddle Height="68" Margin="0,4,0,0">
+                            <Grid Margin="6,0,6,6">
+                                <TextBlock Style="{StaticResource Caption}" Text="СЕКУНДОМЕР" VerticalAlignment="Center"/>
+                            </Grid>
+                            <local:Puddle Height="68" Margin="0,2,0,0">
                                 <local:Digits x:Name="StopwatchText" Text="00:00.0" FontSize="38" FontWeight="SemiBold"
                                               FontFamily="{StaticResource Display}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </local:Puddle>
                             <UniformGrid Rows="1" Margin="0,10,0,0">
                                 <Button x:Name="StopwatchToggleBtn" Style="{StaticResource ChipButton}" Height="34" Margin="2,0"
-                                        Background="{StaticResource Orange}" Foreground="Black" FontWeight="SemiBold"
+                                        Background="#0A84FF" Foreground="White" FontWeight="SemiBold"
                                         Content="Старт" Click="StopwatchToggle_Click"/>
                                 <Button Style="{StaticResource ChipButton}" Height="34" Margin="2,0"
                                         Content="Круг" Click="StopwatchLap_Click"/>
@@ -964,9 +961,15 @@
                                 <Button Style="{StaticResource ChipButton}" Tag="60" Content="+1ч" Click="AlarmPreset_Click"/>
                             </UniformGrid>
                             <Button x:Name="AlarmToggleBtn" Style="{StaticResource ChipButton}" Height="36" Margin="2,10,2,0"
-                                    Content="Включить будильник" Background="{StaticResource Orange}" Foreground="Black"
+                                    Content="Включить будильник" Background="#30D158" Foreground="Black"
                                     FontSize="13.5" FontWeight="SemiBold" Click="AlarmToggle_Click"/>
                         </StackPanel>
+
+                        <UniformGrid Rows="1" Margin="0,10,0,0">
+                            <Button x:Name="ClockTabTimer" Style="{StaticResource ChipButton}" Height="26" Content="Таймер" Click="ClockTabTimer_Click"/>
+                            <Button x:Name="ClockTabStopwatch" Style="{StaticResource ChipButton}" Height="26" Content="Секундомер" Click="ClockTabStopwatch_Click"/>
+                            <Button x:Name="ClockTabAlarm" Style="{StaticResource ChipButton}" Height="26" Content="Будильник" Click="ClockTabAlarm_Click"/>
+                        </UniformGrid>
                     </StackPanel>
                 </Grid>
 
@@ -1030,7 +1033,7 @@
                         <Button Style="{StaticResource RowButton}" Click="TimerRow_Click">
                             <Grid>
                                 <local:Icon Style="{StaticResource RowIcon}" Kind="Timer"/>
-                                <TextBlock x:Name="MenuTimerLabel" Style="{StaticResource RowLabel}" Text="Часы и таймер"/>
+                                <TextBlock x:Name="MenuTimerLabel" Style="{StaticResource RowLabel}" Text="Часы"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <local:Digits x:Name="MenuTimer" VerticalAlignment="Center"/>
                                     <local:Icon Style="{StaticResource RowChevron}" Margin="8,1,0,0"/>

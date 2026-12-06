@@ -203,7 +203,7 @@ public partial class MainWindow
     void UpdateBubbleTargets(bool compact)
     {
         bool record = _obs.Recording && _view != View.Record;
-        bool timer = _countdown.IsActive && _view != View.Timer, shelf = _shelf.Items.Count > 0;
+        bool timer = IsClockActive && _view != View.Timer, shelf = _shelf.Items.Count > 0;
         bool update = _updateBadgeAvailable && _view != View.Update;
         bool split = compact && (record || timer || shelf || update);
         _bubbleSplit.Target = split ? 1 : 0;
@@ -215,7 +215,7 @@ public partial class MainWindow
         _bubbleTimer.Target = timer ? 1 : 0;
         _bubbleShelf.Target = shelf ? 1 : 0;
         _bubbleUpdate.Target = update ? 1 : 0;
-        if (timer) _timerBubbleWidth.Target = _countdown.Remaining.TotalHours >= 1 ? 98 : TimerBubbleWidth;
+        if (timer) _timerBubbleWidth.Target = (_countdown.IsActive ? _countdown.Remaining.TotalHours >= 1 : _stopwatch.Elapsed.TotalHours >= 1) ? 98 : TimerBubbleWidth;
         if (shelf) _shelfBubbleWidth.Target = MeasureShelfBubble();
         if (_bubbleSplit.Value >= BarelyVisible) return;
 

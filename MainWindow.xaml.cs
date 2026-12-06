@@ -376,7 +376,7 @@ public partial class MainWindow : Window
     {
         if (!Settings.Notch) return 0;
         double record = _obs.Recording && _view != View.Record ? _recordBubbleWidth.Target : 0;
-        double timer = _countdown.IsActive && _view != View.Timer ? _timerBubbleWidth.Target : 0;
+        double timer = IsClockActive && _view != View.Timer ? _timerBubbleWidth.Target : 0;
         double update = _updateBadgeAvailable && _view != View.Update ? 56 : 0;
         double shelf = _shelf.Items.Count > 0 ? _shelfBubbleWidth.Target : 0;
         double seams = (record > 0 && timer > 0 ? 1 : 0) + (timer > 0 && shelf > 0 ? 1 : 0) + ((record > 0 || timer > 0 || shelf > 0) && update > 0 ? 1 : 0);
@@ -603,9 +603,10 @@ public partial class MainWindow : Window
             Panel.TimerSet => View.TimerSet,
             Panel.Record => _obs.Recording ? View.RecordBig : View.RecordSet,
             Panel.Timer when _countdown.IsActive => View.TimerBig,
+            Panel.Timer when IsStopwatchActive => View.TimerSet,
             Panel.Timer or Panel.Player => _media.HasTrack ? View.MediaBig : View.IdleBig,
             _ => _transientView ?? (_updater.State == Updater.Stage.Loading ? View.Loading
-                : IsMediaActive ? View.Media : _obs.Recording ? View.Record : _countdown.IsActive ? View.Timer : View.Idle),
+                : IsMediaActive ? View.Media : _obs.Recording ? View.Record : IsClockActive ? View.Timer : View.Idle),
         };
         return target == View.Toast && !_media.HasTrack ? View.Idle : target;
     }
@@ -683,7 +684,7 @@ public partial class MainWindow : Window
     {
         View.Idle => PillShapes[view] with { Width = (HasIdleWeather ? 172 : 118) + BubbleExtraWidth() },
         View.Media => PillShapes[view] with { Width = _compactMediaWidth + BubbleExtraWidth() },
-        View.Timer => PillShapes[view] with { Width = (_countdown.Remaining.TotalHours >= 1 ? 148 : 132) + BubbleExtraWidth() },
+        View.Timer => PillShapes[view] with { Width = ((_countdown.IsActive ? _countdown.Remaining.TotalHours >= 1 : _stopwatch.Elapsed.TotalHours >= 1) ? 148 : 132) + BubbleExtraWidth() },
         View.Record => PillShapes[view] with { Width = PillShapes[view].Width + BubbleExtraWidth() },
         View.TimerBig => PillShapes[view] with { Width = _countdown.Remaining.TotalHours >= 1 ? 368 : 340 },
         View.RecordBig => PillShapes[view] with { Width = _obs.Elapsed.TotalHours >= 1 ? 376 : 350 },
