@@ -20,6 +20,9 @@ enum LyricChange
     Smooth,
     Wave,
     Drum,
+    Bounce,
+    Zoom,
+    Cascade,
 }
 
 [Flags]
@@ -39,6 +42,15 @@ enum PointerLyricShape
 {
     Column,
     Line,
+}
+
+enum PointerLyricAnim
+{
+    Classic,
+    Wave,
+    Bounce,
+    Tilt,
+    Zoom,
 }
 
 enum Hover
@@ -130,13 +142,14 @@ static class Settings
     static bool _pointerLyric = ReadSwitch(nameof(PointerLyric), false);
     static bool _lyricParting = ReadSwitch(nameof(LyricParting));
     static PointerLyricShape _pointerLyricShape = (PointerLyricShape)Math.Clamp(Read(nameof(PointerLyricShape), 0), 0, (int)PointerLyricShape.Line);
+    static PointerLyricAnim _pointerLyricAnim = (PointerLyricAnim)Math.Clamp(Read(nameof(PointerLyricAnim), 0), 0, (int)PointerLyricAnim.Zoom);
     static Place? _place = ReadPlace();
     static bool _dots = ReadSwitch(nameof(Dots), false);
     static bool _lineBar = ReadSwitch(nameof(LineBar));
     static bool _seekGlow = ReadSwitch(nameof(SeekGlow));
     static bool _glass = ReadSwitch(nameof(Glass), false);
     static Backdrop _backdrop = (Backdrop)Math.Clamp(Read(nameof(Backdrop), 0), 0, (int)Backdrop.Cover);
-    static LyricChange _lyricChange = (LyricChange)Math.Clamp(Read(nameof(LyricChange), (int)LyricChange.Wave), 0, (int)LyricChange.Drum);
+    static LyricChange _lyricChange = (LyricChange)Math.Clamp(Read(nameof(LyricChange), (int)LyricChange.Wave), 0, (int)LyricChange.Cascade);
     static LyricSource _lyricSources = Known((LyricSource)Read(nameof(LyricSources), (int)LyricSource.Usual));
     static Hover _hover = (Hover)Math.Clamp(Read(nameof(Hover), 0), 0, (int)Hover.Flow);
     static SeekHover _seekHover = (SeekHover)Math.Clamp(Read(nameof(SeekHover), 0), 0, (int)SeekHover.Wave);
@@ -195,6 +208,7 @@ static class Settings
     static int _maxIslandWidth = Math.Clamp(Read(nameof(MaxIslandWidth), 460), 220, 800);
     static bool _invertMediaGesture = ReadSwitch(nameof(InvertMediaGesture), false);
     static bool _showTrackArtist = ReadSwitch(nameof(ShowTrackArtist), false);
+    static bool _forceKaraoke = ReadSwitch(nameof(ForceKaraoke), false);
     static bool _interceptWindowsNotifications = ReadSwitch(nameof(InterceptWindowsNotifications), true);
     static bool _notifyDnd = ReadSwitch(nameof(NotifyDnd), true);
     static bool _notifyHeadphones = ReadSwitch(nameof(NotifyHeadphones), true);
@@ -296,6 +310,12 @@ static class Settings
     {
         get => _pointerLyricShape;
         set => Write(nameof(PointerLyricShape), (int)(_pointerLyricShape = value));
+    }
+
+    public static PointerLyricAnim PointerLyricAnim
+    {
+        get => _pointerLyricAnim;
+        set => Write(nameof(PointerLyricAnim), (int)(_pointerLyricAnim = value));
     }
 
     public static bool LyricParting
@@ -626,6 +646,12 @@ static class Settings
     {
         get => _showTrackArtist;
         set => Write(nameof(ShowTrackArtist), _showTrackArtist = value);
+    }
+
+    public static bool ForceKaraoke
+    {
+        get => _forceKaraoke;
+        set => Write(nameof(ForceKaraoke), _forceKaraoke = value);
     }
 
     public static bool InterceptWindowsNotifications

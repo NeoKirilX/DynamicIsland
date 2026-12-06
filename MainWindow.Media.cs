@@ -347,7 +347,8 @@ public partial class MainWindow
 
                 MediaView.Width = w;
                 MediaView.Height = Math.Max(h, PillShapes[View.Media].Height);
-                LyricBox.Margin = new Thickness(36 + extraLeft + leanL, 0, 41 + extraRight + leanR, 0);
+                double notchInset = Settings.Notch ? 8 : 0;
+                LyricBox.Margin = new Thickness(36 + extraLeft + leanL + notchInset, 0, 41 + extraRight + leanR + notchInset, 0);
                 CentreLyrics();
             }
         }
@@ -373,6 +374,7 @@ public partial class MainWindow
         double extraRight = splitLeft ? 0 : bubbleExtra;
         double leanL = _view == View.Media ? _leanExpandLeft.Value : 0;
         double leanR = _view == View.Media ? _leanExpandRight.Value : 0;
+        double notchInset = (_view == View.Media && Settings.Notch) ? 8 : 0;
 
         double baseW = pill.Width;
         double baseLeft = pill.Left;
@@ -380,17 +382,17 @@ public partial class MainWindow
 
         double art = Math.Max(_coverSize.Value, 1), back = art * (1 - _coverScale.Value) / 2;
         ArtSize.ScaleX = ArtSize.ScaleY = Math.Max(art * _coverScale.Value, 1) / FullCoverSize;
-        ArtMove.X = baseLeft + extraLeft + leanL + _coverLeft.Value + _coverSnapX.Value + back;
+        ArtMove.X = baseLeft + extraLeft + leanL + notchInset + _coverLeft.Value + _coverSnapX.Value + back;
         ArtMove.Y = _coverTop.Value + _coverSnapY.Value + back;
 
-        ArtRingMove.X = baseLeft + extraLeft + leanL + _coverLeft.Value + _coverSnapX.Value + (art - ArtRing.Width) / 2;
+        ArtRingMove.X = baseLeft + extraLeft + leanL + notchInset + _coverLeft.Value + _coverSnapX.Value + (art - ArtRing.Width) / 2;
         ArtRingMove.Y = _coverTop.Value + _coverSnapY.Value + (art - ArtRing.Height) / 2;
         UpdateArtRingOpacity(art);
 
         double glowAlpha = Math.Clamp(_barsOpen.Value, 0, 1) * 0.34 * (_cover != null ? _coverScale.Value : 0);
         ArtGlow.Opacity = glowAlpha;
         ArtGlowScale.ScaleX = ArtGlowScale.ScaleY = Math.Max(_coverScale.Value, 0.5);
-        ArtGlowMove.X = baseLeft + extraLeft + leanL + _coverLeft.Value + (art - ArtGlow.Width) / 2;
+        ArtGlowMove.X = baseLeft + extraLeft + leanL + notchInset + _coverLeft.Value + (art - ArtGlow.Width) / 2;
         ArtGlowMove.Y = _coverTop.Value + (art - ArtGlow.Height) / 2 + 4;
 
         double eqW = Math.Max(_barsWidth.Value, 1), eqH = Math.Max(_barsHeight.Value, 1);
@@ -404,7 +406,7 @@ public partial class MainWindow
             ? (Settings.CompactEqualizer ? 1.0 : 0.0)
             : (Settings.MiniEqualizer ? 1.0 : 0.0);
         Eq.Opacity = eqAlpha;
-        EqMove.X = baseRight - extraRight - leanR - _barsRight.Value - eqW;
+        EqMove.X = baseRight - extraRight - leanR - notchInset - _barsRight.Value - eqW;
         EqMove.Y = _barsCenterY.Value - eqH / 2;
     }
 

@@ -34,6 +34,7 @@ public partial class MainWindow
     static readonly TimeSpan GlassTime = TimeSpan.FromMilliseconds(300);
 
     readonly Spring _width = new(34), _height = new(34), _radius = new(17);
+    readonly Spring _notchBlend = new(Settings.Notch ? 1 : 0, 260, 24);
     readonly Spring _scale = new(1, 320, 20), _offsetY = new(0, 260, 26), _leanX = new(0);
     readonly Spring _leanExpandLeft = new(0), _leanExpandRight = new(0);
     readonly Spring _userScale = new(Settings.Scale / 100.0, 240, 26), _topGap = new(Settings.Gap, 240, 26);
@@ -47,7 +48,7 @@ public partial class MainWindow
     readonly Glass _glass;
     readonly Spring[] _springs;
     Rect _clipRect = Rect.Empty;
-    double _clipRadius;
+    double _clipRadius, _lastNotchBlend = Settings.Notch ? 1 : 0;
     bool _lastNotch = Settings.Notch;
     bool _morphing, _pullHandleActive, _pullHandleWasReady, _pullHandleOpened;
 
@@ -94,6 +95,7 @@ public partial class MainWindow
         UpdateBubbleTargets(compact);
         UpdatePullHandleTargets();
         _topGap.Target = Settings.Notch ? 0 : Settings.Gap;
+        _notchBlend.Target = Settings.Notch ? 1 : 0;
         _offsetY.Target = (_hiddenByFullscreen || _sentAway) && !_ringing ? -(shape.Height + OffscreenMargin + Settings.Gap * 100.0 / Settings.Scale) : 0;
         _scale.Target = dragging ? 1 : _pressed ? (compact ? PressedScale : PressedOpenScale) : 1;
         _bubbleScale.Target = _bubblePressed ? PressedScale : 1;
@@ -281,9 +283,11 @@ public partial class MainWindow
             _ => 0
         };
 
+        double notch = Math.Clamp(_notchBlend.Value, 0, 1);
         Pill.Width = w;
         Pill.Height = h;
-        Pill.CornerRadius = Settings.Notch ? new CornerRadius(0, 0, effectiveRadius, effectiveRadius) : new CornerRadius(effectiveRadius);
+        Pill.CornerRadius = new CornerRadius(effectiveRadius * (1 - notch), effectiveRadius * (1 - notch), effectiveRadius, effectiveRadius);
+        Top = Settings.PosY * (1 - notch);
         Canvas.SetLeft(BackdropBox, pill.Left);
         BackdropBox.Width = w;
         BackdropBox.Height = h;
@@ -316,16 +320,17 @@ public partial class MainWindow
         PlaceGestureHints(pill);
 
         Geometry? outer = Body.OuterGeometry;
-        if (pill != _clipRect || effectiveRadius != _clipRadius || Settings.Notch != _lastNotch || !ReferenceEquals(Shadow.Data, outer))
+        if (pill != _clipRect || effectiveRadius != _clipRadius || Settings.Notch != _lastNotch || Math.Abs(notch - _lastNotchBlend) > 0.002 || !ReferenceEquals(Shadow.Data, outer))
         {
             _clipRect = pill;
             _clipRadius = effectiveRadius;
             _lastNotch = Settings.Notch;
-            Geometry pillOutline = Settings.Notch ? Squircle.Notch(pill, effectiveRadius) : Squircle.Of(pill, effectiveRadius);
+            _lastNotchBlend = notch;
+            Geometry pillOutline = Squircle.Blend(pill, effectiveRadius, notch);
             (Rect inside, double insideRadius) = Body.PillInside;
             double effectiveInsideRadius = Math.Clamp(effectiveRadius - 1.5, 0, insideRadius);
-            Geometry insideClip = inside.IsEmpty ? pillOutline : (Settings.Notch ? Squircle.Notch(inside, effectiveInsideRadius) : Squircle.Of(inside, effectiveInsideRadius));
-            Host.Clip = Shared.Clip = pillOutline;
+            Geometry insideClip = inside.IsEmpty ? pillOutline : Squircle.Blend(inside, effectiveInsideRadius, notch);
+            Host.Clip = Shared.Clip = insideClip;
             Backdrops.Clip = GestureHints.Clip = insideClip;
             Shadow.Data = outer ?? pillOutline;
             Shadow.Clip = _glass.IsOn && Shadow.Data != null ? Around(Shadow.Data) : null;
@@ -488,6 +493,7 @@ public partial class MainWindow
 
         bool splitLeft = Settings.IslandAlign == IslandAlign.Right;
 
+        double notch = Math.Clamp(_notchBlend.Value, 0, 1);
         if (Settings.Notch)
         {
             BubbleMove.X = splitLeft
@@ -496,7 +502,7 @@ public partial class MainWindow
             BubbleMove.Y = (pill.Height - Bubble.Height) / 2;
 
             // One solid island in Notch mode
-            Body.SetShape(pill, r, Rect.Empty);
+            Body.SetShape(pill, r, Rect.Empty, notch);
             BubbleScale.ScaleX = BubbleScale.ScaleY = 1.0;
         }
         else
@@ -511,7 +517,7 @@ public partial class MainWindow
             double bubbleLeft = (HostWidth - wide) / 2 + moveX;
             double bubbleTop = (pill.Height - Bubble.Height * bubble) / 2;
             var bubbleRect = new Rect(bubbleLeft, bubbleTop, wide * bubble, Bubble.Height * bubble);
-            Body.SetShape(pill, r, apart && hasBubble ? bubbleRect : Rect.Empty);
+            Body.SetShape(pill, r, apart && hasBubble ? bubbleRect : Rect.Empty, notch);
             BubbleScale.ScaleX = BubbleScale.ScaleY = bubble;
         }
 

@@ -9,7 +9,7 @@ static class ConfigService
 {
     const string DniMagic = "DYNAMIC_ISLAND_CONFIG";
     const int DniVersion = 1;
-    const string AppVersion = "1.0.2";
+    const string AppVersion = "1.0.3";
 
     public static string ExportsDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -89,9 +89,11 @@ static class ConfigService
                 ["compact_progress"] = Settings.CompactProgress.ToString().ToLowerInvariant(),
                 ["pointer_lyric"] = Settings.PointerLyric,
                 ["pointer_lyric_shape"] = Settings.PointerLyricShape.ToString().ToLowerInvariant(),
+                ["pointer_lyric_anim"] = Settings.PointerLyricAnim.ToString().ToLowerInvariant(),
                 ["lyric_change"] = Settings.LyricChange.ToString().ToLowerInvariant(),
                 ["lyric_parting"] = Settings.LyricParting,
                 ["show_track_artist"] = Settings.ShowTrackArtist,
+                ["force_karaoke"] = Settings.ForceKaraoke,
                 ["min_music_duration"] = Settings.MinMusicDuration,
                 ["intercept_windows_notifications"] = Settings.InterceptWindowsNotifications,
                 ["notify_dnd"] = Settings.NotifyDnd,
@@ -431,6 +433,9 @@ static class ConfigService
                     case "pointer_lyric_shape":
                         if (Enum.TryParse(val.GetString(), true, out PointerLyricShape pls)) Settings.PointerLyricShape = pls;
                         break;
+                    case "pointer_lyric_anim":
+                        if (Enum.TryParse(val.GetString(), true, out PointerLyricAnim pla)) Settings.PointerLyricAnim = pla;
+                        break;
                     case "lyric_change":
                         if (Enum.TryParse(val.GetString(), true, out LyricChange lc)) Settings.LyricChange = lc;
                         break;
@@ -439,6 +444,9 @@ static class ConfigService
                         break;
                     case "show_track_artist":
                         Settings.ShowTrackArtist = val.GetBoolean();
+                        break;
+                    case "force_karaoke":
+                        Settings.ForceKaraoke = val.GetBoolean();
                         break;
                     case "min_music_duration":
                         Settings.MinMusicDuration = val.GetDouble();

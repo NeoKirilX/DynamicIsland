@@ -6,9 +6,9 @@ static class ComboEngine
 {
     static readonly char[] PunctChars = [' ', '.', ',', ';', '!', '?', '-', '—', '–', ':', '"', '\'', '«', '»'];
     static readonly Regex BracketBlockRegex = new(@"\([^)]*\)|\[[^\]]*\]|\{[^}]*\}", RegexOptions.Compiled);
-    static readonly Regex NonAlphaNumRegex = new(@"[\s.,!?;:""'—–\-\(\)\[\]\{\}«»]+", RegexOptions.Compiled);
+    static readonly Regex NonAlphaNumRegex = new(@"[^\p{L}\p{N}]+", RegexOptions.Compiled);
     static readonly Regex PunctSplitRegex = new(@"[,;!?]+\s*", RegexOptions.Compiled);
-    static readonly Regex WordSplitRegex = new(@"[\s.,!?;:""'—–\-\(\)\[\]«»]+", RegexOptions.Compiled);
+    static readonly Regex WordSplitRegex = new(@"[^\p{L}\p{N}']+", RegexOptions.Compiled);
 
     public static string CleanPhrase(string s, bool stripBrackets = true)
     {
@@ -22,7 +22,32 @@ static class ComboEngine
                 if (inner.Length > 0) return inner;
             }
         }
-        return trimmed;
+        // Remove stray unmatched opening/closing brackets left over from splitting
+        trimmed = StripUnmatchedBrackets(trimmed, '(', ')');
+        trimmed = StripUnmatchedBrackets(trimmed, '[', ']');
+        trimmed = StripUnmatchedBrackets(trimmed, '{', '}');
+        return trimmed.Trim(PunctChars);
+    }
+
+    static string StripUnmatchedBrackets(string s, char open, char close)
+    {
+        int balance = 0;
+        foreach (char ch in s)
+        {
+            if (ch == open) balance++;
+            else if (ch == close) balance--;
+        }
+        while (balance > 0 && s.StartsWith(open))
+        {
+            s = s[1..];
+            balance--;
+        }
+        while (balance < 0 && s.EndsWith(close))
+        {
+            s = s[..^1];
+            balance++;
+        }
+        return s;
     }
 
     public static string NormalizePhrase(string s)
@@ -205,7 +230,10 @@ static class ComboEngine
             int skippedAdlibs = 0;
             while (check < expanded.Count)
             {
-                string nextNorm = NormalizePhrase(expanded[check].Text);
+                string rawNext = expanded[check].Text;
+                if (string.IsNullOrWhiteSpace(rawNext) || Lyric.IsWordless(rawNext)) break;
+
+                string nextNorm = NormalizePhrase(rawNext);
                 if (nextNorm == norm)
                 {
                     run++;
@@ -213,8 +241,8 @@ static class ComboEngine
                 }
                 else if (ignoreAdlibs && check + 1 < expanded.Count && NormalizePhrase(expanded[check + 1].Text) == norm)
                 {
-                    string candidate = CleanPhrase(expanded[check].Text, stripBrackets);
-                    if (candidate.Length <= 4 || (candidate.StartsWith("(") && candidate.EndsWith(")")))
+                    string candidate = CleanPhrase(rawNext, stripBrackets);
+                    if (candidate.Length > 0 && (candidate.Length <= 4 || (rawNext.StartsWith("(") && rawNext.EndsWith(")"))))
                     {
                         skippedAdlibs++;
                         run++;
@@ -228,10 +256,15 @@ static class ComboEngine
             if (run >= minRep)
             {
                 int count = 1;
+                string fallbackPhrase = CleanPhrase(item.Text, stripBrackets);
                 for (int r = 0; r < run; r++)
                 {
                     var cur = expanded[idx + r];
-                    result.Add(new LyricsService.Line(cur.Time, FormatBadge(cur.Text, count++, style, run)));
+                    string phrase = string.IsNullOrWhiteSpace(cur.Text) || Lyric.IsWordless(cur.Text)
+                        ? fallbackPhrase
+                        : cur.Text;
+                    if (string.IsNullOrWhiteSpace(phrase)) continue;
+                    result.Add(new LyricsService.Line(cur.Time, FormatBadge(phrase, count++, style, run)));
                 }
                 idx += run;
             }

@@ -350,6 +350,7 @@ sealed class PointerLyric
         double gone = line.IsLeaving ? Math.Min((now - line.LeftAt) / LeaveSeconds, 1) : 0;
         double ripplePhase = 2 * Math.PI * now / RippleSeconds;
         double resize = pose.Scale / line.Scale;
+        PointerLyricAnim anim = Settings.PointerLyricAnim;
 
         foreach (Letter letter in line.Letters)
         {
@@ -357,10 +358,12 @@ sealed class PointerLyric
             double fromPointer = Math.Clamp((pose.Side * letter.X + line.Width / 2) / Math.Max(line.Width, 1), 0, 1);
             double ripple = 2 * Math.PI * letter.X / RippleLength - ripplePhase;
 
-            double y = pose.Rise + RippleRise * Math.Sin(ripple * RippleRiseStretch);
+            double waveMult = anim == PointerLyricAnim.Wave ? 3.2 : 1.0;
+            double bounceY = anim == PointerLyricAnim.Bounce ? -12.0 * Math.Sin((1 - appeared) * Math.PI) : 0;
+            double y = pose.Rise + RippleRise * waveMult * Math.Sin(ripple * RippleRiseStretch) + bounceY;
             double turnedX = letter.X * cosYaw, turnedZ = letter.X * sinYaw;
             double tiltedY = y * cosPitch - turnedZ * sinPitch, tiltedZ = y * sinPitch + turnedZ * cosPitch;
-            double depth = Math.Max(tiltedZ + RippleDepth * Math.Sin(ripple) + pose.Depth + EnterDepth * (1 - appeared) + LeaveDepth * gone * gone, NearestDepth);
+            double depth = Math.Max(tiltedZ + RippleDepth * waveMult * Math.Sin(ripple) + pose.Depth + EnterDepth * (1 - appeared) + LeaveDepth * gone * gone, NearestDepth);
             tiltedY += EnterRise * (1 - appeared) - LeaveRise * gone;
 
             double near = FocalLength / (FocalLength + depth);
@@ -368,8 +371,12 @@ sealed class PointerLyric
             if (trail.Length > MaxTrail) trail *= MaxTrail / trail.Length;
             double flatX = (turnedX * near + trail.X) * pose.Scale, flatY = (tiltedY * near + trail.Y) * pose.Scale;
 
-            double scaleX = near * Math.Max(cosYaw, ThinnestLetter) * resize, scaleY = near * cosPitch * resize;
-            letter.Visual.TransformMatrix = Placed(letter.Pivot, scaleX, scaleY, cosRoll, sinRoll, pose.Anchor, flatX, flatY);
+            double zoomFactor = anim == PointerLyricAnim.Zoom ? (0.45 + 0.55 * appeared) * (1.0 + 0.35 * gone) : 1.0;
+            double extraRoll = anim == PointerLyricAnim.Tilt ? 0.18 * Math.Sin(ripple) : 0;
+            double lCosR = Math.Cos(pose.Roll + extraRoll), lSinR = Math.Sin(pose.Roll + extraRoll);
+
+            double scaleX = near * Math.Max(cosYaw, ThinnestLetter) * resize * zoomFactor, scaleY = near * cosPitch * resize * zoomFactor;
+            letter.Visual.TransformMatrix = Placed(letter.Pivot, scaleX, scaleY, lCosR, lSinR, pose.Anchor, flatX, flatY);
             letter.Visual.Opacity = (float)(appeared * (1 - gone) * pose.Shown * Math.Clamp(1 - depth / DimDepth, 0, 1));
         }
     }

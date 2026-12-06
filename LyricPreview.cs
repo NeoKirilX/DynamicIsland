@@ -43,7 +43,7 @@ sealed class LyricPreview : Grid
         CompactLyric next = _blocks[_line % _blocks.Length];
 
         old.Leave(snap);
-        next.Show(Lines[_line % Lines.Length], Brushes.White, double.PositiveInfinity, Change);
+        next.Show(Lines[_line % Lines.Length], Brushes.White, double.PositiveInfinity, Change, preview: true);
         next.Enter();
     }
 }

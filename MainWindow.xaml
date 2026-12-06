@@ -6,7 +6,7 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" ResizeMode="NoResize"
         Focusable="False" UseLayoutRounding="True"
-        FontFamily="./Fonts/#SF Pro Text, SF Pro Text, Segoe UI Variable Display, Segoe UI" Foreground="White">
+        FontFamily="./Fonts/#SF Pro Text, SF Pro Text, Segoe UI Emoji, Segoe UI Variable Display, Segoe UI" Foreground="White">
 
     <Window.Resources>
         <SolidColorBrush x:Key="Dim" Color="#99FFFFFF"/>
@@ -16,7 +16,7 @@
         <SolidColorBrush x:Key="Indigo" Color="#7D7AFF"/>
         <SolidColorBrush x:Key="Faint" Color="#66FFFFFF"/>
 
-        <FontFamily x:Key="Display">./Fonts/#SF Pro Display, SF Pro Display, Segoe UI Variable Display, Segoe UI</FontFamily>
+        <FontFamily x:Key="Display">./Fonts/#SF Pro Display, SF Pro Display, Segoe UI Emoji, Segoe UI Variable Display, Segoe UI</FontFamily>
 
         <LinearGradientBrush x:Key="ArtPlaceholder" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#48484A" Offset="0"/>
@@ -1210,7 +1210,7 @@
                     <local:LiquidGlassMenu x:Name="LangMenu" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                 </Grid>
 
-                <Grid x:Name="LyricsPage" Width="416" Height="380" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="LyricsPage" Width="416" Height="215" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <local:RowList Margin="10,8,10,0">
                         <Button Style="{StaticResource BackButton}" Content="ТЕКСТ ПЕСЕН" Click="LyricsBack_Click"/>
                         <Button Style="{StaticResource RowButton}" Click="Lyrics_Click">
@@ -1218,42 +1218,6 @@
                                 <local:Icon Style="{StaticResource RowIcon}" Kind="Quote"/>
                                 <TextBlock Style="{StaticResource RowLabel}" Text="Показывать текст"/>
                                 <local:Toggle x:Name="LyricsSwitch" Style="{StaticResource RowSwitch}"/>
-                            </Grid>
-                        </Button>
-                        <Button Style="{StaticResource RowButton}" Click="LyricEffects_Click">
-                            <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Sparkle"/>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Эффекты строк"/>
-                                <local:Toggle x:Name="LyricEffectsSwitch" Style="{StaticResource RowSwitch}"/>
-                            </Grid>
-                        </Button>
-                        <Button Style="{StaticResource RowButton}" Click="LyricParting_Click">
-                            <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Parting"/>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Буквы расступаются"/>
-                                <local:Toggle x:Name="LyricPartingSwitch" Style="{StaticResource RowSwitch}"/>
-                            </Grid>
-                        </Button>
-                        <Button Style="{StaticResource RowButton}" Click="PointerLyric_Click">
-                            <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="PointerText"/>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="У курсора"/>
-                                <local:Segments x:Name="PointerLyricSegments" Style="{StaticResource RowSegments}" Labels="Выкл|Столбик|Строка"/>
-                            </Grid>
-                        </Button>
-                        <Button Style="{StaticResource RowButton}" Click="Combo_Click">
-                            <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Bars"/>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Счётчик повторов строк"/>
-                                <local:Toggle x:Name="ComboSwitch" Style="{StaticResource RowSwitch}"/>
-                            </Grid>
-                        </Button>
-                        <Button Style="{StaticResource RowButton}" Click="ComboStyle_Click">
-                            <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Segments"/>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Стиль бейджа комбо"/>
-                                <TextBlock x:Name="ComboStyleText" Text="х1" Foreground="{StaticResource Dim}"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                         </Button>
                         <TextBlock Style="{StaticResource Caption}" Text="ИСТОЧНИКИ" Margin="12,10,0,4"/>
@@ -1748,6 +1712,41 @@
                                         <local:Toggle x:Name="SeekGlowSwitch" Style="{StaticResource RowSwitch}"/>
                                     </Grid>
                                 </Button>
+                                <Button Style="{StaticResource RowButton}" Click="LyricEffects_Click">
+                                    <Grid>
+                                        <local:Icon Style="{StaticResource RowIcon}" Kind="Sparkle"/>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Эффекты строк"/>
+                                        <local:Toggle x:Name="LyricEffectsSwitch" Style="{StaticResource RowSwitch}"/>
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource RowButton}" Click="LyricParting_Click">
+                                    <Grid>
+                                        <local:Icon Style="{StaticResource RowIcon}" Kind="Parting"/>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Буквы расступаются"/>
+                                        <local:Toggle x:Name="LyricPartingSwitch" Style="{StaticResource RowSwitch}"/>
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource RowButton}" Click="PointerLyric_Click">
+                                    <Grid>
+                                        <local:Icon Style="{StaticResource RowIcon}" Kind="PointerText"/>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="У курсора"/>
+                                        <local:Segments x:Name="PointerLyricSegments" Style="{StaticResource RowSegments}" Labels="Выкл|Столбик|Строка"/>
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource RowButton}" Click="PointerLyricAnim_Click">
+                                    <Grid>
+                                        <local:Icon Style="{StaticResource RowIcon}" Kind="Sparkle"/>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Анимация у курсора"/>
+                                        <local:Segments x:Name="PointerLyricAnimSegments" Style="{StaticResource RowSegments}" Labels="Клас.|Волна|Прыж.|Накл.|Зум"/>
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource RowButton}" Click="ForceKaraoke_Click">
+                                    <Grid>
+                                        <local:Icon Style="{StaticResource RowIcon}" Kind="Sparkle"/>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Форс караоке"/>
+                                        <local:Toggle x:Name="ForceKaraokeSwitch" Style="{StaticResource RowSwitch}"/>
+                                    </Grid>
+                                </Button>
                                 <Button Style="{StaticResource RowButton}" Click="LyricChangeRow_Click">
                                     <Grid>
                                         <local:Icon Style="{StaticResource RowIcon}" Kind="Lines"/>
@@ -1765,15 +1764,24 @@
                                 </Button>
                                 <Border x:Name="LyricChangeTiles" Height="0" Visibility="Collapsed" ClipToBounds="True">
                                     <StackPanel x:Name="LyricChangeContainer" Opacity="0">
-                                        <UniformGrid x:Name="LyricChangeStrip" Rows="1" Height="64" Margin="6,2,6,0">
+                                        <UniformGrid x:Name="LyricChangeStrip" Rows="2" Columns="3" Height="128" Margin="6,2,6,0">
                                             <RadioButton Style="{StaticResource Tile}" Tag="Плавно" Click="LyricChangeTile_Click">
                                                 <local:LyricPreview Change="Smooth"/>
                                             </RadioButton>
                                             <RadioButton Style="{StaticResource Tile}" Tag="Волна" Click="LyricChangeTile_Click">
                                                 <local:LyricPreview Change="Wave"/>
                                             </RadioButton>
-                                            <RadioButton Style="{StaticResource Tile}" Tag="Барабан" Click="LyricChangeTile_Click">
+                                            <RadioButton Style="{StaticResource Tile}" Tag="Буквы" Click="LyricChangeTile_Click">
                                                 <local:LyricPreview Change="Drum"/>
+                                            </RadioButton>
+                                            <RadioButton Style="{StaticResource Tile}" Tag="Прыжок" Click="LyricChangeTile_Click">
+                                                <local:LyricPreview Change="Bounce"/>
+                                            </RadioButton>
+                                            <RadioButton Style="{StaticResource Tile}" Tag="Зум" Click="LyricChangeTile_Click">
+                                                <local:LyricPreview Change="Zoom"/>
+                                            </RadioButton>
+                                            <RadioButton Style="{StaticResource Tile}" Tag="Каскад" Click="LyricChangeTile_Click">
+                                                <local:LyricPreview Change="Cascade"/>
                                             </RadioButton>
                                         </UniformGrid>
                                         <StackPanel Margin="6,6,6,6">
@@ -2016,7 +2024,7 @@
                     </Border.RenderTransform>
                     <StackPanel>
                         <!-- iOS Title -->
-                        <TextBlock Text="Применить позицию?" FontWeight="SemiBold" FontSize="17"
+                        <TextBlock x:Name="CoordConfirmTitleText" Text="Применить позицию?" FontWeight="SemiBold" FontSize="17"
                                    Foreground="White" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,0,0,6"/>
                         <!-- iOS Description & Timer -->
                         <TextBlock x:Name="CoordConfirmTimerText" Text="Смещение было сильно изменено.&#x0a;Откат изменений через 8 с"
@@ -2052,12 +2060,12 @@
                             </Button>
                             
                             <!-- Apply / Allow -->
-                            <Button x:Name="CoordConfirmAcceptBtn" Grid.Column="2" Height="42" Click="CoordConfirm_Accept"
+                            <Button x:Name="CoordConfirmAcceptBtn" Grid.Column="2" Height="42" Content="Применить" Click="CoordConfirm_Accept"
                                     Background="#007AFF" BorderThickness="0" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="14">
-                                            <TextBlock Text="Применить" FontWeight="SemiBold" FontSize="15" Foreground="White"
+                                            <TextBlock Text="{TemplateBinding Content}" FontWeight="SemiBold" FontSize="15" Foreground="White"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                         <ControlTemplate.Triggers>

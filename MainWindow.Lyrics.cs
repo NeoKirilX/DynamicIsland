@@ -135,12 +135,32 @@ public partial class MainWindow
         double seconds = (end - at).TotalSeconds;
         bool wordless = Lyric.IsWordless(text);
         bool named = (text.Length == 0 || wordless) && (index < 0 || seconds >= LyricGapSeconds || index >= lines.Length - 1 || seconds <= 0);
-        if (ReferenceEquals(lines, _lyricLines) && index == _lyricIndex && (!named || title == _lyricTitle)) return;
+        if (ReferenceEquals(lines, _lyricLines) && index == _lyricIndex && (!named || title == _lyricTitle))
+        {
+            FillCompactLine(lines, index, at, named);
+            return;
+        }
 
         _lyricLines = lines;
         _lyricIndex = index;
         _lyricTitle = title;
         ShowLyric(named ? title : text, seconds, snap, named);
+        FillCompactLine(lines, index, at, named);
+    }
+
+    void FillCompactLine(LyricsService.Line[] lines, int index, TimeSpan at, bool named)
+    {
+        if (named || index < 0 || index >= lines.Length || !Settings.LyricEffects || (!lines[index].IsSynced && !Settings.ForceKaraoke))
+        {
+            _lyricBlock.SetProgress(1, false);
+            return;
+        }
+        TimeSpan start = lines[index].Time;
+        TimeSpan end = index + 1 < lines.Length ? lines[index + 1].Time : _media.Duration;
+        double longest = Lyric.IsWordless(lines[index].Text) ? double.MaxValue : MaxLineFillSeconds;
+        double dur = Math.Clamp((end - start).TotalSeconds, MinLineFillSeconds, longest);
+        double progress = Math.Clamp((at - start).TotalSeconds / dur, 0, 1);
+        _lyricBlock.SetProgress(progress, true);
     }
 
     void ShowLyric(string text, double seconds, bool snap, bool named)
@@ -158,10 +178,11 @@ public partial class MainWindow
         Canvas.SetTop(next, Math.Round((LyricBox.Height - next.DesiredSize.Height) / 2));
 
         double bubbleReserve = Settings.Notch ? BubbleExtraWidth() : 0;
+        double notchReserve = Settings.Notch ? 16 : 0;
         double maxCompactW = Math.Clamp(Settings.MaxIslandWidth, CompactMediaWidth, HostWidth - 16 - bubbleReserve);
         _compactMediaWidth = text.Length == 0
-            ? CompactMediaWidth
-            : Math.Clamp(width + 2 * LyricFadeEdge + LyricInset, CompactMediaWidth, maxCompactW);
+            ? CompactMediaWidth + notchReserve
+            : Math.Clamp(width + 2 * LyricFadeEdge + LyricInset + notchReserve, CompactMediaWidth + notchReserve, maxCompactW);
         next.IslandWidth = _compactMediaWidth;
         _lastFitW = -1;
         CentreLyrics();
@@ -192,7 +213,7 @@ public partial class MainWindow
 
     void UpdatePlayerLyrics(bool snap)
     {
-        LyricsService.Line[] lines = GetProcessedLyrics();
+        LyricsService.Line[] lines = _lyrics.LinesFor(_media.Duration);
         if (!ReferenceEquals(lines, _playerLines))
         {
             _playerLines = lines;
@@ -213,7 +234,11 @@ public partial class MainWindow
         if (lines.Length == 0) return;
 
         int index = LineAt(lines, LyricTime);
-        if (index == _playerIndex && !snap) return;
+        if (index == _playerIndex && !snap)
+        {
+            FillSungLine();
+            return;
+        }
 
         Duration fade = Ms(snap ? 0 : 300);
         int was = _playerIndex;
@@ -333,18 +358,20 @@ public partial class MainWindow
         double width = PlayerLyricBox.Width, top = 0, size = Settings.LyricEffects ? UnsungLineScale : 1;
         for (int i = 0; i < lines.Length; i++)
         {
-            var row = new Lyric(lines[i].Text)
+            var ln = lines[i];
+            if (ln.IsSubline && i > 0) top = Math.Max(0, top - 2);
+            var row = new Lyric(ln.Text, ln.Opposite, ln.IsSubline, ln.IsSynced)
             {
                 Width = width,
                 Opacity = UnsungLineOpacity,
-                RenderTransformOrigin = new Point(0, 0.5),
+                RenderTransformOrigin = new Point(ln.Opposite ? 1 : 0, 0.5),
                 RenderTransform = new TransformGroup { Children = { new ScaleTransform(size, size), new TranslateTransform() } },
             };
             PlayerLyricLines.Children.Add(row);
             row.Measure(new Size(width, double.PositiveInfinity));
             Canvas.SetTop(row, top);
             _playerRows[i] = new PlayerLine(row, top + row.DesiredSize.Height / 2);
-            top += row.DesiredSize.Height + PlayerLineGap;
+            top += row.DesiredSize.Height + (ln.IsSubline ? 2 : PlayerLineGap);
         }
     }
 

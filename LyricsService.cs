@@ -9,7 +9,7 @@ namespace DynamicIsland;
 
 sealed partial class LyricsService
 {
-    public readonly record struct Line(TimeSpan Time, string Text);
+    public readonly record struct Line(TimeSpan Time, string Text, bool Opposite = false, bool IsSubline = false, bool IsSynced = true);
 
     sealed record Candidate(double Duration, double End, Line[] Lines);
 
@@ -76,40 +76,23 @@ sealed partial class LyricsService
         if (seconds < MinTimeline) return None;
 
         Line[] best = None;
-        double bestGap = DurationTolerance;
+        double bestScore = double.NegativeInfinity;
         foreach (Candidate[] source in _found)
         {
             foreach (Candidate candidate in source)
             {
-                if (candidate.End > seconds + EndSlack) continue;
+                if (candidate.End > seconds + EndSlack && candidate.Lines.Any(l => l.IsSynced)) continue;
                 double gap = Math.Abs(candidate.Duration - seconds);
-                if (gap > bestGap || (gap == bestGap && best.Length > 0)) continue;
-                best = candidate.Lines;
-                bestGap = gap;
-            }
-            if (best.Length > 0) break;
-        }
-        if (best.Length > 0 || !_reworked)
-        {
-            if (best.Length == 0 && _found.Length > 0)
-            {
-                double fallbackGap = 15.0;
-                foreach (Candidate[] source in _found)
+                if (gap > 15.0) continue;
+                double score = ScoreCandidate(candidate, seconds);
+                if (score > bestScore)
                 {
-                    foreach (Candidate candidate in source)
-                    {
-                        double gap = Math.Abs(candidate.Duration - seconds);
-                        if (gap <= fallbackGap && (gap < bestGap || best.Length == 0))
-                        {
-                            best = candidate.Lines;
-                            bestGap = gap;
-                        }
-                    }
-                    if (best.Length > 0) break;
+                    best = candidate.Lines;
+                    bestScore = score;
                 }
             }
-            if (best.Length > 0) return best;
         }
+        if (best.Length > 0) return best;
 
         if (Math.Abs(seconds - _stretchedFor) > RestretchAfter)
         {
@@ -117,6 +100,24 @@ sealed partial class LyricsService
             _stretchedFor = seconds;
         }
         return _stretched;
+    }
+
+    static double ScoreCandidate(Candidate c, double trackSeconds)
+    {
+        if (c.Lines.Length == 0) return double.NegativeInfinity;
+        bool synced = c.Lines.Any(l => l.IsSynced);
+        bool hasOpposite = c.Lines.Any(l => l.Opposite);
+        bool hasSubline = c.Lines.Any(l => l.IsSubline);
+        int textLines = c.Lines.Count(l => !Lyric.IsWordless(l.Text));
+        double gap = Math.Abs(c.Duration - trackSeconds);
+
+        double score = (synced ? 1000.0 : 0.0)
+            + (hasOpposite ? 120.0 : 0.0)
+            + (hasSubline ? 120.0 : 0.0)
+            + Math.Min(textLines, 160) * 2.0
+            - gap * 10.0;
+        if (gap <= DurationTolerance) score += 80.0;
+        return score;
     }
 
     public TimeSpan UsualLength => _reworked ? TimeSpan.Zero : TimeSpan.FromSeconds(UsualCandidate()?.Duration ?? 0);
@@ -202,32 +203,18 @@ sealed partial class LyricsService
             .OrderByDescending(rank => ratings[rank])
             .ToList();
 
-        foreach (int rank in prioritized)
-        {
-            if (version != _requestVersion) return;
-            try
-            {
-                var candidateArray = await Task.Run(() => Sources[rank](title, artist));
-                if (candidateArray != null && candidateArray.Length > 0)
-                {
-                    found[rank] = candidateArray;
-                    _found = found;
-                    _stretchedFor = 0;
-                    Changed?.Invoke();
+        var tasks = prioritized.Select(rank => LoadFromAsync(Sources[rank], rank, title, artist, version, found)).ToArray();
+        await Task.WhenAll(tasks);
+        if (version != _requestVersion) return;
 
-                    int maxLines = candidateArray.Max(c => c.Lines.Length);
-                    if (maxLines >= 20)
-                    {
-                        AdjustRating(rank, +1);
-                        break;
-                    }
-                    else if (maxLines < 8)
-                    {
-                        AdjustRating(rank, -1);
-                    }
-                }
+        for (int i = 0; i < found.Length; i++)
+        {
+            if (found[i].Length > 0)
+            {
+                int maxLines = found[i].Max(c => c.Lines.Length);
+                if (maxLines >= 20) AdjustRating(i, +1);
+                else if (maxLines < 8) AdjustRating(i, -1);
             }
-            catch { }
         }
 
         if (_found.Length > 0 && _found.Any(s => s.Length > 0))
@@ -275,9 +262,36 @@ sealed partial class LyricsService
 
     static Candidate? ToCandidate(JsonElement item)
     {
-        if (!item.TryGetProperty("syncedLyrics", out JsonElement synced) || synced.ValueKind != JsonValueKind.String) return null;
         if (!item.TryGetProperty("duration", out JsonElement duration) || duration.ValueKind != JsonValueKind.Number) return null;
-        return Timed(synced.GetString()!, duration.GetDouble());
+        double dur = duration.GetDouble();
+        if (item.TryGetProperty("syncedLyrics", out JsonElement synced) && synced.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(synced.GetString()))
+        {
+            return Timed(synced.GetString()!, dur);
+        }
+        if (item.TryGetProperty("plainLyrics", out JsonElement plain) && plain.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(plain.GetString()))
+        {
+            return Unsynced(plain.GetString()!, dur);
+        }
+        return null;
+    }
+
+    static Candidate? Unsynced(string plain, double duration)
+    {
+        var raw = plain.Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0)
+            .ToArray();
+        if (raw.Length == 0 || duration <= 4) return null;
+        double usable = Math.Max(duration - 6.0, 2.0);
+        double step = usable / raw.Length;
+        var lines = new Line[raw.Length];
+        for (int i = 0; i < raw.Length; i++)
+        {
+            lines[i] = new Line(TimeSpan.FromSeconds(3.0 + i * step), raw[i], IsSynced: false);
+        }
+        return new Candidate(duration, duration - 2.0, lines);
     }
 
     static Candidate? Timed(string lrc, double duration)
@@ -365,16 +379,60 @@ sealed partial class LyricsService
             if (!stamped.Success) continue;
 
             string text = stamped.Groups[2].Value.Trim();
+            bool opposite = false, isSubline = false;
+            if (text.StartsWith("v2:", StringComparison.OrdinalIgnoreCase) || text.StartsWith("[v2]", StringComparison.OrdinalIgnoreCase))
+            {
+                opposite = true;
+                text = text[(text.StartsWith("[") ? 4 : 3)..].Trim();
+            }
+            else if (text.StartsWith("v1:", StringComparison.OrdinalIgnoreCase) || text.StartsWith("[v1]", StringComparison.OrdinalIgnoreCase))
+            {
+                text = text[(text.StartsWith("[") ? 4 : 3)..].Trim();
+            }
+            if (text.StartsWith("bg:", StringComparison.OrdinalIgnoreCase) || text.StartsWith("[bg]", StringComparison.OrdinalIgnoreCase))
+            {
+                isSubline = true;
+                text = text[(text.StartsWith("[") ? 4 : 3)..].Trim();
+            }
+            else if (text.Length >= 2 && text[0] == '(' && text[^1] == ')' && !Lyric.IsWordless(text))
+            {
+                isSubline = true;
+                text = text[1..^1].Trim();
+            }
+
             foreach (Match stamp in Stamp.Matches(stamped.Groups[1].Value))
             {
                 if (!int.TryParse(stamp.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes)
                     || !double.TryParse(stamp.Groups[2].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double rest)
                     || minutes > MaxMinutes) continue;
                 double totalSec = Math.Max(0, minutes * 60 + rest + offsetSec);
-                lines.Add(new Line(TimeSpan.FromSeconds(totalSec), text));
+                lines.Add(new Line(TimeSpan.FromSeconds(totalSec), text, opposite, isSubline, true));
             }
         }
-        return lines.OrderBy(line => line.Time).ToArray();
+        return InsertBreakDots(lines.OrderBy(line => line.Time).ToArray());
+    }
+
+    static Line[] InsertBreakDots(Line[] sorted)
+    {
+        if (sorted.Length == 0) return sorted;
+        var result = new List<Line>(sorted.Length + 4);
+        if (sorted[0].Time.TotalSeconds >= 4.5 && !Lyric.IsWordless(sorted[0].Text))
+        {
+            result.Add(new Line(TimeSpan.FromSeconds(0.5), "...", IsSynced: true));
+        }
+        for (int i = 0; i < sorted.Length; i++)
+        {
+            result.Add(sorted[i]);
+            if (i + 1 < sorted.Length)
+            {
+                double gap = (sorted[i + 1].Time - sorted[i].Time).TotalSeconds;
+                if (gap >= 5.0 && !Lyric.IsWordless(sorted[i].Text) && !Lyric.IsWordless(sorted[i + 1].Text))
+                {
+                    result.Add(new Line(sorted[i].Time + TimeSpan.FromSeconds(2.5), "...", sorted[i].Opposite, false, true));
+                }
+            }
+        }
+        return result.ToArray();
     }
 
     static HttpClient CreateClient()

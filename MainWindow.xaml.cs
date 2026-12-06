@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         [View.Place] = new(320, 200, 34),
         [View.Qr] = new(430, 220, 34),
         [View.Update] = new(320, 150, 34),
-        [View.Lyrics] = new(416, 380, 34),
+        [View.Lyrics] = new(416, 215, 34),
         [View.Notifications] = new(416, 430, 34),
         [View.Loading] = new(118, 34, 17),
     };
@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         _spotSprings = [_coverLeft, _coverTop, _coverSize, _barsRight, _barsCenterY, _barsWidth, _barsHeight, _barsOpen];
         _springs =
         [
-            _width, _height, _radius, _scale, _offsetY, _userScale, _topGap, _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _bubbleUpdate, _shelfBubbleWidth, _timerBubbleWidth, _recordBubbleWidth,
+            _width, _height, _radius, _notchBlend, _scale, _offsetY, _userScale, _topGap, _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _bubbleUpdate, _shelfBubbleWidth, _timerBubbleWidth, _recordBubbleWidth,
             _shelfScroll, _lookScroll, _settingsScroll, _updateNotesScroll, _volumeOvershoot, _leanX, _leanExpandLeft, _leanExpandRight, _coverScale, _coverSnapX, _coverSnapY, _lyricSnapX, _lyricSnapY,
             _pullHandleAlpha, _pullHandleWidth, _pullHandleHeight, _pullHandleOffsetY, _pullHandleDriftX, .. _spotSprings,
         ];
@@ -521,7 +521,7 @@ public partial class MainWindow : Window
             _ => (screenW - Width) / 2.0 + Settings.PosX
         };
         Left = targetLeft;
-        Top = Settings.Notch ? 0 : Settings.PosY;
+        Top = Settings.PosY * (1 - (_notchBlend?.Value ?? (Settings.Notch ? 1 : 0)));
         _glass?.Place();
     }
 

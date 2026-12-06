@@ -33,7 +33,7 @@ public sealed class Lyric : FrameworkElement
         new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((Lyric)d).UpdateFill()));
 
     readonly string _words;
-    readonly bool _wordless;
+    readonly bool _wordless, _opposite, _isSubline, _isSynced;
     readonly SolidColorBrush[] _dots = [];
     readonly ScaleTransform _breath = new(1, 1);
     FormattedText? _text;
@@ -45,9 +45,15 @@ public sealed class Lyric : FrameworkElement
     int[] _letterRows = [];
     bool _partMoving;
 
-    public Lyric(string words)
+    double EffectiveFontSize => _isSubline ? 11.5 : FontSize;
+    double EffectiveLineHeight => _isSubline ? 15.0 : LineHeight;
+
+    public Lyric(string words, bool opposite = false, bool isSubline = false, bool isSynced = true)
     {
         _words = words;
+        _opposite = opposite;
+        _isSubline = isSubline;
+        _isSynced = isSynced;
         _wordless = IsWordless(words);
         if (_wordless) _dots = Enumerable.Range(0, DotCount).Select(_ => new SolidColorBrush(Colors.White)).ToArray();
     }
@@ -69,23 +75,26 @@ public sealed class Lyric : FrameworkElement
     protected override Size MeasureOverride(Size available)
     {
         double width = double.IsInfinity(available.Width) ? 0 : available.Width;
+        double lh = EffectiveLineHeight;
         if (_wordless)
         {
             UpdateFill();
-            return new Size(width, LineHeight);
+            return new Size(width, lh);
         }
 
-        var face = new Typeface((FontFamily)GetValue(TextElement.FontFamilyProperty), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-        _text = new FormattedText(_words, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, FontSize, Brushes.White,
+        var face = new Typeface(new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#SF Pro Text, Segoe UI Emoji, Segoe UI"), FontStyles.Normal,
+            _isSubline ? FontWeights.Medium : FontWeights.SemiBold, FontStretches.Normal);
+        _text = new FormattedText(_words, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, EffectiveFontSize, Brushes.White,
             VisualTreeHelper.GetDpi(this).PixelsPerDip)
         {
             MaxTextWidth = Math.Max(width, 1),
             MaxLineCount = MaxLines,
             Trimming = TextTrimming.CharacterEllipsis,
-            LineHeight = LineHeight,
+            LineHeight = lh,
+            TextAlignment = _opposite ? TextAlignment.Right : TextAlignment.Left,
         };
 
-        int rows = Math.Clamp((int)Math.Round(_text.Height / LineHeight), 1, MaxLines);
+        int rows = Math.Clamp((int)Math.Round(_text.Height / lh), 1, MaxLines);
         _rowWidths = new double[rows];
         _masks = new LinearGradientBrush[rows];
         if (_text.BuildHighlightGeometry(new Point()) is { } boxes)
@@ -104,7 +113,7 @@ public sealed class Lyric : FrameworkElement
         }
         PrepareParting(face, width, rows);
         UpdateFill();
-        return new Size(width, rows * LineHeight);
+        return new Size(width, rows * lh);
     }
 
     public bool Part(Point? pointer, double dt)
@@ -163,6 +172,17 @@ public sealed class Lyric : FrameworkElement
         }
 
         double width = _masks.Length > 0 ? _masks[0].EndPoint.X : 0;
+        if (!_isSynced && !Settings.ForceKaraoke)
+        {
+            for (int i = 0; i < _masks.Length; i++)
+            {
+                GradientStopCollection stops = _masks[i].GradientStops;
+                stops[1].Offset = 1;
+                stops[2].Offset = 1;
+                stops[2].Color = stops[3].Color = Colors.Black;
+            }
+            return;
+        }
         Color unsung = Colors.Black.WithAlpha(Math.Clamp(Unsung, 0, 1));
         double at = Math.Clamp(Progress, 0, 1) * (_rowWidths.Sum() + SweepEdge * _rowWidths.Length);
         for (int i = 0; i < _masks.Length; i++)
@@ -195,9 +215,11 @@ public sealed class Lyric : FrameworkElement
 
     void DrawDots(DrawingContext dc)
     {
+        double totalW = DotCount * DotSize + (DotCount - 1) * DotGap;
+        double startX = _opposite ? Math.Max(ActualWidth - totalW - DotInset, DotInset) : DotInset;
         for (int i = 0; i < DotCount; i++)
         {
-            dc.PushTransform(new TranslateTransform(DotInset + DotSize / 2 + i * (DotSize + DotGap), LineHeight / 2));
+            dc.PushTransform(new TranslateTransform(startX + DotSize / 2 + i * (DotSize + DotGap), EffectiveLineHeight / 2));
             dc.PushTransform(_breath);
             dc.DrawEllipse(_dots[i], null, new Point(), DotSize / 2, DotSize / 2);
             dc.Pop();

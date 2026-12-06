@@ -33,9 +33,8 @@ public sealed class Goo : FrameworkElement
     readonly Pen _edge, _specularEdge;
 
     Rect _pill = Rect.Empty, _bubble = Rect.Empty;
-    double _radius;
+    double _radius, _notch = Settings.Notch ? 1.0 : 0.0;
     bool _glass;
-    bool _lastNotch = Settings.Notch;
     Color[]? _palette;
     Point? _pointer;
     Geometry? _innerGeometry, _outerGeometry, _bevelRingGeometry;
@@ -118,12 +117,13 @@ public sealed class Goo : FrameworkElement
         _flash.Mist.BeginAnimation(Brush.OpacityProperty, null);
     }
 
-    public void InvalidateNotch() => _lastNotch = !Settings.Notch;
+    public void InvalidateNotch() => _notch = -1;
 
-    public void SetShape(Rect pill, double radius, Rect bubble)
+    public void SetShape(Rect pill, double radius, Rect bubble, double notch = -1)
     {
-        if (pill == _pill && radius == _radius && bubble == _bubble && Settings.Notch == _lastNotch) return;
-        _lastNotch = Settings.Notch;
+        double n = notch < 0 ? (Settings.Notch ? 1.0 : 0.0) : Math.Clamp(notch, 0, 1);
+        if (pill == _pill && radius == _radius && bubble == _bubble && Math.Abs(n - _notch) < 0.001) return;
+        _notch = n;
         _pill = pill;
         _radius = radius;
         _bubble = bubble;
@@ -141,9 +141,9 @@ public sealed class Goo : FrameworkElement
         }
 
         double bevel = Math.Clamp(Math.Min(_pill.Width, _pill.Height) * BevelShare, MinBevelInset, MaxBevelInset);
-        Geometry innerPill = Outline(_pill, _radius);
-        Geometry outerPill = Settings.Notch ? Squircle.Notch(_pill, _radius) : Squircle.Of(_pill, _radius);
-        Geometry corePill = InsetOutline(_pill, _radius, RimWidth + bevel);
+        Geometry innerPill = Outline(_pill, _radius, _notch);
+        Geometry outerPill = Squircle.Blend(_pill, _radius, _notch);
+        Geometry corePill = InsetOutline(_pill, _radius, RimWidth + bevel, _notch);
         if (_bubble.IsEmpty)
         {
             _innerGeometry = innerPill;
@@ -155,9 +155,9 @@ public sealed class Goo : FrameworkElement
 
         double br = _bubble.Height / 2;
         double bubbleBevel = Math.Clamp(_bubble.Height * BevelShare, MinBevelInset, MaxBevelInset);
-        Geometry innerBubble = Outline(_bubble, br);
+        Geometry innerBubble = Outline(_bubble, br, 0);
         Geometry outerBubble = Squircle.Of(_bubble, br);
-        Geometry coreBubble = InsetOutline(_bubble, br, RimWidth + bubbleBevel);
+        Geometry coreBubble = InsetOutline(_bubble, br, RimWidth + bubbleBevel, 0);
         Geometry? innerNeck = CreateNeck(RimWidth);
         if (innerNeck == null && !_pill.IntersectsWith(_bubble))
         {
@@ -359,20 +359,20 @@ public sealed class Goo : FrameworkElement
         (byte)Math.Round(c.G + (255 - c.G) * share),
         (byte)Math.Round(c.B + (255 - c.B) * share));
 
-    static Geometry Outline(Rect rect, double radius)
+    static Geometry Outline(Rect rect, double radius, double notch)
     {
         (Rect box, double r) = Inside(rect, radius);
-        return Settings.Notch ? Squircle.Notch(box, r) : Squircle.Of(box, r);
+        return Squircle.Blend(box, r, notch);
     }
 
-    static Geometry InsetOutline(Rect rect, double radius, double inset)
+    static Geometry InsetOutline(Rect rect, double radius, double inset, double notch)
     {
         if (rect.IsEmpty) return Geometry.Empty;
         double dx = Math.Min(inset, rect.Width / 2 - 0.5);
         double dy = Math.Min(inset, rect.Height / 2 - 0.5);
         if (dx <= 0 || dy <= 0) return Geometry.Empty;
         rect.Inflate(-dx, -dy);
-        return Settings.Notch ? Squircle.Notch(rect, Math.Max(radius - inset, 0)) : Squircle.Of(rect, Math.Max(radius - inset, 0));
+        return Squircle.Blend(rect, Math.Max(radius - inset, 0), notch);
     }
 
     static (Rect Box, double Radius) Inside(Rect rect, double radius)

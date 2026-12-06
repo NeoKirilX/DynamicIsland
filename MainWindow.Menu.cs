@@ -313,18 +313,8 @@ public partial class MainWindow
         LyricsSwitch.Set(Settings.Lyrics, animate);
         LyricEffectsSwitch.Set(Settings.LyricEffects, animate);
         PointerLyricSegments.Set(Settings.PointerLyric ? FirstPointerLyricShape + (int)Settings.PointerLyricShape : PointerLyricOff, animate);
+        PointerLyricAnimSegments.Set((int)Settings.PointerLyricAnim, animate);
         LyricPartingSwitch.Set(Settings.LyricParting, animate);
-        ComboSwitch.Set(Settings.ComboEnabled, animate);
-        ComboStyleText.Text = Settings.ComboCounterStyle switch
-        {
-            ComboCounterStyle.EnX => "x1",
-            ComboCounterStyle.Times => "×1",
-            ComboCounterStyle.Brackets => "(1)",
-            ComboCounterStyle.Square => "[1]",
-            ComboCounterStyle.Hash => "#1",
-            ComboCounterStyle.Progress => "1/4",
-            _ => "х1",
-        };
         SystemStatsSwitch.Set(Settings.SystemStats, animate);
         ClickLockSwitch.Set(Settings.ClickLock, animate);
         CapitalizeSwitch.Set(Settings.CapitalizeTitle, animate);
@@ -663,6 +653,13 @@ public partial class MainWindow
         UpdateTargets();
     }
 
+    void PointerLyricAnim_Click(object sender, RoutedEventArgs e)
+    {
+        Settings.PointerLyricAnim = (PointerLyricAnim)PointerLyricAnimSegments.PickUnderPointer();
+        UpdateSwitches(true);
+        UpdatePointerLyric();
+    }
+
     void Notch_Click(object sender, RoutedEventArgs e)
     {
         bool wasNotch = Settings.Notch;
@@ -739,6 +736,38 @@ public partial class MainWindow
     int _baselinePosY = Settings.PosY;
     DispatcherTimer? _coordConfirmTimer;
     int _coordConfirmSeconds = 8;
+    bool _confirmingForceKaraoke;
+
+    void ForceKaraoke_Click(object sender, RoutedEventArgs e)
+    {
+        if (Settings.ForceKaraoke)
+        {
+            Settings.ForceKaraoke = false;
+            RefreshLookPage();
+            UpdateLyric(true);
+            return;
+        }
+        ShowForceKaraokeConfirm();
+    }
+
+    void ShowForceKaraokeConfirm()
+    {
+        _confirmingForceKaraoke = true;
+        CoordConfirmTitleText.Text = "Включить форс караоке?";
+        CoordConfirmAcceptBtn.Content = "Включить";
+        CoordConfirmTimerText.Text = "Принудительное караоке для несинхронизированных текстов может работать нестабильно.";
+        CoordConfirmOverlay.Visibility = Visibility.Visible;
+        CoordConfirmOverlay.IsHitTestVisible = true;
+        CoordConfirmDimmer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(240))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        var spring = new BackEase { Amplitude = 0.28, EasingMode = EasingMode.EaseOut };
+        CoordConfirmScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.82, 1.0, Ms(320)) { EasingFunction = spring });
+        CoordConfirmScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.82, 1.0, Ms(320)) { EasingFunction = spring });
+        CoordConfirmCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1.0, Ms(200)));
+        _coordConfirmTimer?.Stop();
+    }
 
     void CheckCoordinateSafety()
     {
@@ -750,6 +779,9 @@ public partial class MainWindow
 
     void ShowCoordConfirm()
     {
+        _confirmingForceKaraoke = false;
+        CoordConfirmTitleText.Text = "Применить позицию?";
+        CoordConfirmAcceptBtn.Content = "Применить";
         CoordConfirmOverlay.Visibility = Visibility.Visible;
         CoordConfirmOverlay.IsHitTestVisible = true;
         _coordConfirmSeconds = 8;
@@ -805,6 +837,15 @@ public partial class MainWindow
 
     void CoordConfirm_Accept(object sender, RoutedEventArgs e)
     {
+        if (_confirmingForceKaraoke)
+        {
+            _confirmingForceKaraoke = false;
+            Settings.ForceKaraoke = true;
+            HideCoordConfirm();
+            RefreshLookPage();
+            UpdateLyric(true);
+            return;
+        }
         _baselinePosX = Settings.PosX;
         _baselinePosY = Settings.PosY;
         HideCoordConfirm();
@@ -813,6 +854,12 @@ public partial class MainWindow
     void CoordConfirm_Cancel(object sender, RoutedEventArgs e)
     {
         HideCoordConfirm();
+        if (_confirmingForceKaraoke)
+        {
+            _confirmingForceKaraoke = false;
+            RefreshLookPage();
+            return;
+        }
         Settings.PosX = _baselinePosX;
         Settings.PosY = _baselinePosY;
         ApplyLook();
@@ -1028,6 +1075,7 @@ public partial class MainWindow
         SeekStyleSegments.Set(Settings.LineBar ? 1 : 0, LookView.IsVisible);
         SeekHoverSegments.Set((int)Settings.SeekHover, LookView.IsVisible);
         SeekGlowSwitch.Set(Settings.SeekGlow, LookView.IsVisible);
+        ForceKaraokeSwitch.Set(Settings.ForceKaraoke, LookView.IsVisible);
         CompactProgressSegments.Set((int)Settings.CompactProgress, LookView.IsVisible);
         GlassSwitch.Set(Settings.Glass, LookView.IsVisible);
         GlassModeSegments.Set(Settings.Material == MaterialStyle.Matte ? 1 : 0, LookView.IsVisible);
@@ -1080,7 +1128,10 @@ public partial class MainWindow
         LyricChangeText.Text = Settings.LyricChange switch
         {
             LyricChange.Wave => "Волна по буквам",
-            LyricChange.Drum => "Барабан по словам",
+            LyricChange.Drum => "Разброс букв",
+            LyricChange.Bounce => "Прыжок от центра",
+            LyricChange.Zoom => "Зум с размытием",
+            LyricChange.Cascade => "Каскад домино",
             _ => "Плавно",
         };
         HoverText.Text = Settings.Hover switch

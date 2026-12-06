@@ -107,4 +107,59 @@ static class Squircle
         outline.Freeze();
         return outline;
     }
+
+    public static Geometry Blend(Rect rect, double radius, double notch, double earSize = 16)
+    {
+        if (notch <= 0.01) return Of(rect, radius);
+        if (notch >= 0.99) return Notch(rect, radius, earSize);
+
+        double x = rect.X, y = rect.Y, w = rect.Width, h = rect.Height;
+        if (w <= 0.01 || h <= 0.01) return Geometry.Empty;
+
+        double earW = Math.Max(earSize, 16.0) * notch;
+        double earH = Math.Min(h * 0.55, 15.0) * notch;
+        double topBleed = 6.0 * notch;
+        double topY = y - topBleed;
+        double maxR = Math.Min(w / 2.0, h / 2.0);
+        double bottomR = Math.Clamp(radius > 0 ? radius : 20.0, 0, Math.Min(w / 2.5, h * 0.7));
+        double topR = Math.Clamp(radius, 0, maxR) * (1.0 - notch);
+
+        var outline = new StreamGeometry();
+        using (StreamGeometryContext g = outline.Open())
+        {
+            g.BeginFigure(new Point(x + topR - earW, topY), true, true);
+            g.LineTo(new Point(x + w - topR + earW, topY), true, false);
+            if (notch > 0.05)
+            {
+                g.BezierTo(
+                    new Point(x + w + earW * 0.42, topY),
+                    new Point(x + w, y + earH * 0.38),
+                    new Point(x + w, y + topR + earH),
+                    true, true);
+            }
+            else
+            {
+                g.ArcTo(new Point(x + w, y + topR), new Size(topR, topR), 0, false, SweepDirection.Clockwise, true, true);
+            }
+            g.LineTo(new Point(x + w, y + h - bottomR), true, false);
+            g.ArcTo(new Point(x + w - bottomR, y + h), new Size(bottomR, bottomR), 0, false, SweepDirection.Clockwise, true, true);
+            g.LineTo(new Point(x + bottomR, y + h), true, false);
+            g.ArcTo(new Point(x, y + h - bottomR), new Size(bottomR, bottomR), 0, false, SweepDirection.Clockwise, true, true);
+            g.LineTo(new Point(x, y + topR + earH), true, false);
+            if (notch > 0.05)
+            {
+                g.BezierTo(
+                    new Point(x, y + earH * 0.38),
+                    new Point(x - earW * 0.42, topY),
+                    new Point(x + topR - earW, topY),
+                    true, true);
+            }
+            else
+            {
+                g.ArcTo(new Point(x + topR, topY), new Size(topR, topR), 0, false, SweepDirection.Clockwise, true, true);
+            }
+        }
+        outline.Freeze();
+        return outline;
+    }
 }
