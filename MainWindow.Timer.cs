@@ -19,11 +19,16 @@ public partial class MainWindow
 
     readonly Countdown _countdown = new();
     readonly Alarm _alarm = new();
+    readonly System.Diagnostics.Stopwatch _stopwatch = new();
+    readonly List<TimeSpan> _laps = new();
     readonly SolidColorBrush _timerTint;
     readonly ScaleTransform _ringPulse = new(1, 1), _bigTimerPulse = new(1, 1);
     bool _ringing, _urgent;
     bool _pauseIconShown = true;
     int _setupMinutes = 25, _shownSeconds = -1;
+    int _clockMode; // 0 = Timer, 1 = Stopwatch, 2 = Alarm
+    int _lapTotal;
+    string _lastAlarmMinuteKey = "";
     bool _bubbleHovered, _bubblePressed;
 
     void ApplyTimerTint()
@@ -90,6 +95,9 @@ public partial class MainWindow
 
     void UpdateTimer()
     {
+        UpdateStopwatch();
+        UpdateAlarm();
+
         if (!_countdown.IsActive) return;
         TimeSpan left = _countdown.Remaining;
         if (left <= TimeSpan.Zero)
@@ -234,7 +242,144 @@ public partial class MainWindow
         SyncTimerPresets();
     }
 
-    void TimerRow_Click(object sender, RoutedEventArgs e) => ShowPanel(_countdown.IsActive ? Panel.Timer : Panel.TimerSet);
+    void TimerRow_Click(object sender, RoutedEventArgs e)
+    {
+        SyncClockMode();
+        SyncAlarmUi();
+        UpdateStopwatch();
+        ShowPanel(_countdown.IsActive ? Panel.Timer : Panel.TimerSet);
+    }
+
+    void ClockTabTimer_Click(object sender, RoutedEventArgs e) { _clockMode = 0; SyncClockMode(); }
+    void ClockTabStopwatch_Click(object sender, RoutedEventArgs e) { _clockMode = 1; SyncClockMode(); }
+    void ClockTabAlarm_Click(object sender, RoutedEventArgs e) { _clockMode = 2; SyncClockMode(); SyncAlarmUi(); }
+
+    void SyncClockMode()
+    {
+        TimerModePanel.Visibility = _clockMode == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StopwatchModePanel.Visibility = _clockMode == 1 ? Visibility.Visible : Visibility.Collapsed;
+        AlarmModePanel.Visibility = _clockMode == 2 ? Visibility.Visible : Visibility.Collapsed;
+
+        Brush activeBack = Shades.Frozen(new SolidColorBrush(_orange.Color.WithAlpha(0.24)));
+        Button[] tabs = [ClockTabTimer, ClockTabStopwatch, ClockTabAlarm];
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            bool picked = i == _clockMode;
+            if (picked) tabs[i].Background = activeBack;
+            else tabs[i].ClearValue(BackgroundProperty);
+            tabs[i].Foreground = picked ? _orange : Brushes.White;
+            tabs[i].FontWeight = picked ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+    }
+
+    void UpdateStopwatch()
+    {
+        TimeSpan e = _stopwatch.Elapsed;
+        string text = e.TotalHours >= 1
+            ? $"{(int)e.TotalHours}:{e.Minutes:00}:{e.Seconds:00}"
+            : $"{e.Minutes:00}:{e.Seconds:00}.{e.Milliseconds / 100}";
+        StopwatchText.Text = text;
+        StopwatchToggleBtn.Content = _stopwatch.IsRunning ? "Пауза" : (e > TimeSpan.Zero ? "Продолжить" : "Старт");
+        if (!_countdown.IsActive)
+        {
+            if (_stopwatch.IsRunning || e > TimeSpan.Zero)
+                MenuTimer.Text = text;
+            else if (Settings.AlarmEnabled)
+                MenuTimer.Text = $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}";
+            else
+                MenuTimer.Text = "";
+        }
+    }
+
+    void StopwatchToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_stopwatch.IsRunning) _stopwatch.Stop();
+        else _stopwatch.Start();
+        UpdateStopwatch();
+    }
+
+    void StopwatchLap_Click(object sender, RoutedEventArgs e)
+    {
+        if (_stopwatch.Elapsed <= TimeSpan.Zero) return;
+        _lapTotal++;
+        _laps.Insert(0, _stopwatch.Elapsed);
+        if (_laps.Count > 3) _laps.RemoveAt(_laps.Count - 1);
+        StopwatchLapsText.Text = string.Join("   ·   ", _laps.Select((t, i) => $"#{_lapTotal - i} {t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds / 100}"));
+    }
+
+    void StopwatchReset_Click(object sender, RoutedEventArgs e)
+    {
+        _stopwatch.Reset();
+        _laps.Clear();
+        _lapTotal = 0;
+        StopwatchLapsText.Text = "Кругов пока нет";
+        UpdateStopwatch();
+    }
+
+    void AdjustAlarmMinutes(int delta)
+    {
+        int total = (Settings.AlarmHour * 60 + Settings.AlarmMinute + delta) % 1440;
+        if (total < 0) total += 1440;
+        Settings.AlarmHour = total / 60;
+        Settings.AlarmMinute = total % 60;
+        SyncAlarmUi();
+    }
+
+    void SyncAlarmUi()
+    {
+        AlarmText.Text = $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}";
+        AlarmStatusText.Text = Settings.AlarmEnabled ? $"Включён на {Settings.AlarmHour:00}:{Settings.AlarmMinute:00}" : "Выключен";
+        AlarmStatusText.Foreground = Settings.AlarmEnabled ? _orange : (Brush)FindResource("Dim");
+        AlarmToggleBtn.Content = Settings.AlarmEnabled ? "Выключить будильник" : "Включить будильник";
+        if (Settings.AlarmEnabled)
+        {
+            AlarmToggleBtn.Background = Shades.Frozen(new SolidColorBrush(_orange.Color.WithAlpha(0.24)));
+            AlarmToggleBtn.Foreground = _orange;
+        }
+        else
+        {
+            AlarmToggleBtn.Background = _orange;
+            AlarmToggleBtn.Foreground = Brushes.Black;
+        }
+    }
+
+    void AlarmLess_Click(object sender, RoutedEventArgs e) => AdjustAlarmMinutes(-1);
+    void AlarmMore_Click(object sender, RoutedEventArgs e) => AdjustAlarmMinutes(1);
+    void AlarmPreset_Click(object sender, RoutedEventArgs e) => AdjustAlarmMinutes(int.Parse((string)((Button)sender).Tag));
+
+    void AlarmToggle_Click(object sender, RoutedEventArgs e)
+    {
+        Settings.AlarmEnabled = !Settings.AlarmEnabled;
+        _lastAlarmMinuteKey = "";
+        SyncAlarmUi();
+    }
+
+    void UpdateAlarm()
+    {
+        if (!Settings.AlarmEnabled || _ringing) return;
+        DateTime now = DateTime.Now;
+        if (now.Hour != Settings.AlarmHour || now.Minute != Settings.AlarmMinute) return;
+        string key = now.ToString("yyyyMMddHHmm");
+        if (key == _lastAlarmMinuteKey) return;
+        _lastAlarmMinuteKey = key;
+        Settings.AlarmEnabled = false;
+        SyncAlarmUi();
+
+        _ringing = true;
+        _alarm.Ring();
+        Notify(Glyph.Bell, _orange, "Будильник", $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}", RingNoticeSeconds, true);
+        NoticeTurn.CenterY = BellPivotY;
+        var swing = Sway(TimeSpan.Zero, RingSwingTime, 24, -22, 17, -13, 8, -4, 0);
+        swing.Duration = RingPeriod;
+        swing.RepeatBehavior = RepeatBehavior.Forever;
+        NoticeTurn.BeginAnimation(RotateTransform.AngleProperty, swing);
+        var shake = Sway(TimeSpan.Zero, RingSwingTime * 0.7, -3.5, 3.5, -3, 3, -2, 1.5, -1, 0);
+        shake.Duration = RingPeriod;
+        shake.RepeatBehavior = RepeatBehavior.Forever;
+        RootMove.BeginAnimation(TranslateTransform.XProperty, shake);
+        Body.StartFlashing(_orange.Color, RingPeriod);
+        UpdateTargets();
+    }
 
     void TimerLess_Click(object sender, RoutedEventArgs e) => SetMinutes(_setupMinutes - 1);
 

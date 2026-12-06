@@ -34,7 +34,7 @@ public partial class MainWindow : Window
         [View.MediaBig] = new(380, PlayerHeight, 40),
         [View.IdleBig] = new(320, 164, 38),
         [View.TimerBig] = new(368, 96, 32),
-        [View.TimerSet] = new(320, 220, 38),
+        [View.TimerSet] = new(320, 258, 38),
         [View.RecordBig] = new(370, 96, 32),
         [View.RecordSet] = new(320, 92, 40),
         [View.Menu] = new(316, 390, 34),

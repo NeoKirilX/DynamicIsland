@@ -221,6 +221,9 @@ static class Settings
     static int _timerSound = Math.Clamp(Read(nameof(TimerSound), 0), 0, 5);
     static bool _timerIntervalMode = ReadSwitch(nameof(TimerIntervalMode), false);
     static bool _timerOvertime = ReadSwitch(nameof(TimerOvertime), true);
+    static bool _alarmEnabled = ReadSwitch(nameof(AlarmEnabled), false);
+    static int _alarmHour = Math.Clamp(Read(nameof(AlarmHour), 8), 0, 23);
+    static int _alarmMinute = Math.Clamp(Read(nameof(AlarmMinute), 0), 0, 59);
 
     public static bool Dots
     {
@@ -724,6 +727,24 @@ static class Settings
     {
         get => _timerOvertime;
         set => Write(nameof(TimerOvertime), _timerOvertime = value);
+    }
+
+    public static bool AlarmEnabled
+    {
+        get => _alarmEnabled;
+        set => Write(nameof(AlarmEnabled), _alarmEnabled = value);
+    }
+
+    public static int AlarmHour
+    {
+        get => _alarmHour;
+        set => Write(nameof(AlarmHour), _alarmHour = Math.Clamp(value, 0, 23));
+    }
+
+    public static int AlarmMinute
+    {
+        get => _alarmMinute;
+        set => Write(nameof(AlarmMinute), _alarmMinute = Math.Clamp(value, 0, 59));
     }
 
     static LyricSource Known(LyricSource sources) => (sources & LyricSource.All) == 0 ? LyricSource.Usual : sources & LyricSource.All;
