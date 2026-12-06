@@ -91,7 +91,7 @@ public sealed class Lyric : FrameworkElement
             MaxLineCount = MaxLines,
             Trimming = TextTrimming.CharacterEllipsis,
             LineHeight = lh,
-            TextAlignment = _opposite ? TextAlignment.Right : TextAlignment.Left,
+            TextAlignment = !_isSynced ? TextAlignment.Center : (_opposite ? TextAlignment.Right : TextAlignment.Left),
         };
 
         int rows = Math.Clamp((int)Math.Round(_text.Height / lh), 1, MaxLines);

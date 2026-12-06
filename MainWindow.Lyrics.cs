@@ -183,7 +183,7 @@ public partial class MainWindow
         double maxCompactW = Math.Clamp(Settings.MaxIslandWidth, CompactMediaWidth, HostWidth - 16 - bubbleReserve);
         _compactMediaWidth = text.Length == 0
             ? CompactMediaWidth + notchReserve
-            : Math.Clamp(width + 2 * LyricFadeEdge + totalInset, CompactMediaWidth + notchReserve, maxCompactW);
+            : Math.Clamp(width + 2 * LyricFadeEdge + totalInset + 6, CompactMediaWidth + notchReserve, maxCompactW);
         next.IslandWidth = _compactMediaWidth;
         _lastFitW = -1;
         CentreLyrics();
@@ -192,6 +192,7 @@ public partial class MainWindow
         if (!snap) _width.Tune(280, 30);
         UpdateTargets();
 
+        LyricBox.OpacityMask = overflow > 0 ? LyricMask : null;
         next.Offset.X = overflow > 0 ? LyricFadeEdge : (box - width) / 2;
         next.Offset.BeginAnimation(TranslateTransform.XProperty, overflow > 0 ? CreateLyricScroll(overflow, seconds) : null);
         next.Enter(seconds > 0 && seconds < 0.65);
@@ -206,10 +207,13 @@ public partial class MainWindow
 
     static DoubleAnimationUsingKeyFrames CreateLyricScroll(double overflow, double seconds)
     {
-        double hold = Math.Clamp(seconds * 0.2, 0, 0.6);
-        double run = Math.Min(overflow / LyricScrollSpeed, Math.Max(seconds - hold - 0.5, 0.6));
-        return Delayed(LyricFadeEdge, LyricFadeEdge - overflow, TimeSpan.FromSeconds(hold), TimeSpan.FromSeconds(run),
+        double hold = Math.Clamp(seconds * 0.18, 0.25, 0.7);
+        double run = Math.Max(overflow / LyricScrollSpeed, 1.2);
+        var anim = Delayed(LyricFadeEdge, LyricFadeEdge - overflow, TimeSpan.FromSeconds(hold), TimeSpan.FromSeconds(run),
             new SineEase { EasingMode = EasingMode.EaseInOut });
+        anim.AutoReverse = true;
+        anim.RepeatBehavior = RepeatBehavior.Forever;
+        return anim;
     }
 
     void UpdatePlayerLyrics(bool snap)

@@ -593,6 +593,7 @@ sealed class MediaService
                     using var req = new HttpRequestMessage(HttpMethod.Get, $"https://www.youtube.com/results?search_query={ytQuery}");
                     req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
                     req.Headers.TryAddWithoutValidation("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.8");
+                    req.Headers.TryAddWithoutValidation("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+667; SOCS=CAI");
                     using var ytResp = await WebCoverClient.SendAsync(req);
                     if (ytResp.IsSuccessStatusCode)
                     {
