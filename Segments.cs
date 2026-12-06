@@ -39,6 +39,8 @@ public sealed class Segments : FrameworkElement
     long _pressedAt;
 
     public event Action<int>? Changed;
+    public event Action<double>? PositionChanged;
+    public Color[]? TabColors { get; set; }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
@@ -183,6 +185,7 @@ public sealed class Segments : FrameworkElement
         }
 
         bool moving = _at.Advance(dt) | _press.Advance(dt);
+        if (moving) PositionChanged?.Invoke(_at.Value);
         InvalidateVisual();
         return moving || _press.Target == 1;
     }
@@ -214,12 +217,24 @@ public sealed class Segments : FrameworkElement
         dc.DrawGeometry(Shades.White(TrackOpacity), null, track);
         dc.Pop();
 
-        dc.DrawRectangle(Shades.White(KnobOpacity * (1 - 0.25 * press)), null, knobRect);
-        dc.DrawRectangle(Vertical((0, 0.25 + 0.25 * press), (0.48, 0.04), (1, 0.12 + 0.10 * press)), null, knobRect);
+        Color? tint = InterpolatedTint(_at.Value);
+        if (tint is Color tc)
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * (0.34 * (1 - 0.2 * press))), tc.R, tc.G, tc.B)), null, knobRect);
+            dc.DrawRectangle(VerticalTinted(tc, (0, 0.36 + 0.24 * press), (0.5, 0.08), (1, 0.16 + 0.12 * press)), null, knobRect);
+        }
+        else
+        {
+            dc.DrawRectangle(Shades.White(KnobOpacity * (1 - 0.25 * press)), null, knobRect);
+            dc.DrawRectangle(Vertical((0, 0.25 + 0.25 * press), (0.48, 0.04), (1, 0.12 + 0.10 * press)), null, knobRect);
+        }
         dc.Pop();
 
         double rimTop = 0.35 + 0.45 * press, rimMid = 0.12 + 0.15 * press, rimBot = 0.20 + 0.30 * press;
-        var rim = new Pen(Vertical((0, rimTop), (0.5, rimMid), (1, rimBot)), RimThickness);
+        var rimBrush = tint is Color rc
+            ? VerticalTinted(LerpColor(rc, Colors.White, 0.45), (0, rimTop + 0.15), (0.5, rimMid + 0.08), (1, rimBot + 0.10))
+            : Vertical((0, rimTop), (0.5, rimMid), (1, rimBot));
+        var rim = new Pen(rimBrush, RimThickness);
         Rect rimRect = Rect.Inflate(knobRect, -RimThickness / 2, -RimThickness / 2);
         if (rimRect.Width > 0 && rimRect.Height > 0)
             dc.DrawGeometry(null, rim, Squircle.Of(rimRect, Math.Max(kr - RimThickness / 2, 0)));
@@ -243,6 +258,28 @@ public sealed class Segments : FrameworkElement
             var halo = new RectangleGeometry(rect, kr + spread * layer, kr + spread * layer);
             dc.DrawGeometry(brush, null, Geometry.Combine(halo, knob, GeometryCombineMode.Exclude, null));
         }
+    }
+
+    Color? InterpolatedTint(double at)
+    {
+        if (TabColors is not { Length: > 0 }) return null;
+        double clamped = Math.Clamp(at, 0, TabColors.Length - 1);
+        int i0 = (int)Math.Floor(clamped);
+        int i1 = Math.Min(i0 + 1, TabColors.Length - 1);
+        return LerpColor(TabColors[i0], TabColors[i1], clamped - i0);
+    }
+
+    static Color LerpColor(Color a, Color b, double t) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * t),
+        (byte)Math.Round(a.G + (b.G - a.G) * t),
+        (byte)Math.Round(a.B + (b.B - a.B) * t));
+
+    static LinearGradientBrush VerticalTinted(Color baseColor, params (double Offset, double Alpha)[] stops)
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        foreach ((double offset, double alpha) in stops)
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(255 * Math.Clamp(alpha, 0, 1)), baseColor.R, baseColor.G, baseColor.B), offset));
+        return brush;
     }
 
     static LinearGradientBrush Vertical(params (double Offset, double Alpha)[] stops)

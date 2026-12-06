@@ -46,6 +46,21 @@ public partial class MainWindow
         TimerRing.RenderTransform = BubbleRing.RenderTransform = BigRing.RenderTransform = _ringPulse;
         BigTimer.RenderTransformOrigin = new Point(1, 0.5);
         BigTimer.RenderTransform = _bigTimerPulse;
+        ClockModeSegments.TabColors = [_orange.Color, StopwatchBlue.Color, _green.Color];
+        ClockModeSegments.PositionChanged += pos =>
+        {
+            if (_view != View.TimerSet || _countdown.IsActive) return;
+            Color[] cols = [_orange.Color, StopwatchBlue.Color, _green.Color];
+            double c = Math.Clamp(pos, 0, cols.Length - 1);
+            int i0 = (int)Math.Floor(c), i1 = Math.Min(i0 + 1, cols.Length - 1);
+            double t = c - i0;
+            _timerTint.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            _timerTint.Color = Color.FromRgb(
+                (byte)Math.Round(cols[i0].R + (cols[i1].R - cols[i0].R) * t),
+                (byte)Math.Round(cols[i0].G + (cols[i1].G - cols[i0].G) * t),
+                (byte)Math.Round(cols[i0].B + (cols[i1].B - cols[i0].B) * t));
+            SyncRim();
+        };
     }
 
     void StartTimer(TimeSpan total)
