@@ -264,11 +264,10 @@ public partial class MainWindow
 
     void TimerRow_Click(object sender, RoutedEventArgs e)
     {
-        if (!_countdown.IsActive && IsStopwatchActive) _clockMode = 1;
         SyncClockMode(false);
         SyncAlarmUi();
         UpdateStopwatch();
-        ShowPanel(_countdown.IsActive ? Panel.Timer : Panel.TimerSet);
+        ShowPanel(Panel.TimerSet);
     }
 
     void ClockModeSegments_Changed(int index)
