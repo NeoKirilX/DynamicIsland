@@ -171,22 +171,23 @@ public partial class MainWindow
         _lyricShowsTitle = named;
 
         old.Leave(snap);
-        next.Show(text, named ? _dim : Brushes.White,
-            named ? TrackNameWidth - LyricInset - 2 * LyricFadeEdge : double.PositiveInfinity, Settings.LyricChange);
+        next.Show(text, named ? _dim : Brushes.White, double.PositiveInfinity, Settings.LyricChange);
         next.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double width = next.DesiredSize.Width;
         Canvas.SetTop(next, Math.Round((LyricBox.Height - next.DesiredSize.Height) / 2));
 
         double bubbleReserve = Settings.Notch ? BubbleExtraWidth() : 0;
         double notchReserve = Settings.Notch ? 16 : 0;
+        double eqReserve = Settings.CompactEqualizer ? 24 + Settings.CompactEqBars * 4.5 : 16;
+        double totalInset = 36 + eqReserve + notchReserve;
         double maxCompactW = Math.Clamp(Settings.MaxIslandWidth, CompactMediaWidth, HostWidth - 16 - bubbleReserve);
         _compactMediaWidth = text.Length == 0
             ? CompactMediaWidth + notchReserve
-            : Math.Clamp(width + 2 * LyricFadeEdge + LyricInset + notchReserve, CompactMediaWidth + notchReserve, maxCompactW);
+            : Math.Clamp(width + 2 * LyricFadeEdge + totalInset, CompactMediaWidth + notchReserve, maxCompactW);
         next.IslandWidth = _compactMediaWidth;
         _lastFitW = -1;
         CentreLyrics();
-        double box = _compactMediaWidth - LyricInset;
+        double box = _compactMediaWidth - totalInset;
         double overflow = width - (box - 2 * LyricFadeEdge);
         if (!snap) _width.Tune(280, 30);
         UpdateTargets();

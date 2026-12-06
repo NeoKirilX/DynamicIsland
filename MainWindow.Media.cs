@@ -348,7 +348,8 @@ public partial class MainWindow
                 MediaView.Width = w;
                 MediaView.Height = Math.Max(h, PillShapes[View.Media].Height);
                 double notchInset = Settings.Notch ? 8 : 0;
-                LyricBox.Margin = new Thickness(36 + extraLeft + leanL + notchInset, 0, 41 + extraRight + leanR + notchInset, 0);
+                double eqReserve = Settings.CompactEqualizer ? 24 + Settings.CompactEqBars * 4.5 : 16;
+                LyricBox.Margin = new Thickness(36 + extraLeft + leanL + notchInset, 0, eqReserve + extraRight + leanR + notchInset, 0);
                 CentreLyrics();
             }
         }

@@ -582,6 +582,7 @@ public partial class MainWindow
         slide.Completed += (_, _) =>
         {
             if (tiles != _openLookTiles) tiles.Visibility = Visibility.Collapsed;
+            if (tiles.RenderTransform is ScaleTransform ts) ts.ScaleX = ts.ScaleY = 1;
         };
         tiles.BeginAnimation(HeightProperty, slide);
         tiles.Child.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, Ms(open ? 260 : 160)));
@@ -609,6 +610,13 @@ public partial class MainWindow
         double top = Math.Clamp(scrolled / LookEdgeZone, 0, 1), bottom = Math.Clamp((LookOverflow - scrolled) / LookEdgeZone, 0, 1);
         foreach (FrameworkElement row in LookRows.Children)
         {
+            if (row == BackdropTiles || row == LyricChangeTiles || row == HoverTiles)
+            {
+                if (row.RenderTransform is ScaleTransform tileScale)
+                    tileScale.ScaleX = tileScale.ScaleY = 1;
+                continue;
+            }
+
             double middle = VisualTreeHelper.GetOffset(row).Y + LookRows.Margin.Top + row.ActualHeight / 2 - scrolled;
             double fromTop = Math.Clamp(middle / LookEdgeZone, 0, 1), fromBottom = Math.Clamp((LookView.Height - middle) / LookEdgeZone, 0, 1);
             double shrink = Math.Max(top * Smooth(1 - fromTop), bottom * Smooth(1 - fromBottom));
