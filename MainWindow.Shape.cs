@@ -470,7 +470,7 @@ public partial class MainWindow
         double timerWidth = _timerBubbleWidth.Value;
         double updateWidth = 56;
         double wide = Math.Max(recordWidth * record + timerWidth * timer + _shelfBubbleWidth.Value * shelf + updateWidth * update - BubbleOverlap * seams, Bubble.Height);
-        bool hasBubble = (_obs.Recording && _view != View.Record) || (_countdown.IsActive && _view != View.Timer) || (_shelf.Items.Count > 0) || (_updateBadgeAvailable && _view != View.Update);
+        bool hasBubble = (_obs.Recording && _view != View.Record) || (IsClockActive && _view != View.Timer) || (_shelf.Items.Count > 0) || (_updateBadgeAvailable && _view != View.Update);
         bool apart = split > BubbleVisibleSplit;
         bool showBubble = hasBubble && apart;
         Bubble.SetVisible(showBubble);
