@@ -38,6 +38,8 @@ public sealed class Segments : FrameworkElement
     bool _dragging;
     long _pressedAt;
 
+    public event Action<int>? Changed;
+
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
@@ -76,6 +78,7 @@ public sealed class Segments : FrameworkElement
 
             int target = Math.Clamp((int)Math.Round(_at.Target), 0, _labels.Length - 1);
             Set(target, true);
+            Changed?.Invoke(target);
             if (_row != null)
             {
                 _row.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, _row));

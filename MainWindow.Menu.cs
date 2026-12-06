@@ -1211,7 +1211,7 @@ public partial class MainWindow
     void ApplyLocalization()
     {
         LanguageText.Text = Settings.Language.ToUpperInvariant();
-        MenuTimerLabel.Text = Localization.T("menu_timer", "Таймер");
+        MenuTimerLabel.Text = Localization.T("menu_timer", "Часы");
         MenuRecordLabel.Text = Localization.T("menu_record", "Запись OBS");
         MenuShelfLabel.Text = Localization.T("menu_shelf", "Полка");
         MenuWeatherLabel.Text = Localization.T("menu_weather", "Погода");

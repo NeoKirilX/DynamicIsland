@@ -584,16 +584,16 @@ static class Localization
         },
         ["menu_timer"] = new()
         {
-            ["ru"] = "Таймер",
-            ["en"] = "Timer",
-            ["es"] = "Temporizador",
-            ["de"] = "Timer",
-            ["fr"] = "Minuteur",
-            ["it"] = "Timer",
-            ["pt"] = "Temporizador",
-            ["zh"] = "专注计时",
-            ["ja"] = "タイマー",
-            ["uk"] = "Таймер",
+            ["ru"] = "Часы",
+            ["en"] = "Clock",
+            ["es"] = "Reloj",
+            ["de"] = "Uhr",
+            ["fr"] = "Horloge",
+            ["it"] = "Orologio",
+            ["pt"] = "Relógio",
+            ["zh"] = "时钟",
+            ["ja"] = "時計",
+            ["uk"] = "Годинник",
         },
         ["menu_weather"] = new()
         {

@@ -865,6 +865,9 @@
                 <Grid x:Name="TimerSetView" Width="320" Height="258" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <StackPanel Margin="14,12,14,0">
                         <StackPanel x:Name="TimerModePanel">
+                            <StackPanel.RenderTransform>
+                                <TranslateTransform x:Name="TimerModeSlide"/>
+                            </StackPanel.RenderTransform>
                         <Grid Margin="6,0,6,6">
                             <TextBlock Style="{StaticResource Caption}" Text="ТАЙМЕР" VerticalAlignment="Center"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -911,6 +914,9 @@
                         </StackPanel>
 
                         <StackPanel x:Name="StopwatchModePanel" Visibility="Collapsed">
+                            <StackPanel.RenderTransform>
+                                <TranslateTransform x:Name="StopwatchModeSlide"/>
+                            </StackPanel.RenderTransform>
                             <Grid Margin="6,0,6,6">
                                 <TextBlock Style="{StaticResource Caption}" Text="СЕКУНДОМЕР" VerticalAlignment="Center"/>
                             </Grid>
@@ -933,6 +939,9 @@
                         </StackPanel>
 
                         <StackPanel x:Name="AlarmModePanel" Visibility="Collapsed">
+                            <StackPanel.RenderTransform>
+                                <TranslateTransform x:Name="AlarmModeSlide"/>
+                            </StackPanel.RenderTransform>
                             <Grid Margin="6,0,6,6">
                                 <TextBlock Style="{StaticResource Caption}" Text="БУДИЛЬНИК" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="AlarmStatusText" Text="Выключен" FontSize="11" FontWeight="Medium"
@@ -965,11 +974,8 @@
                                     FontSize="13.5" FontWeight="SemiBold" Click="AlarmToggle_Click"/>
                         </StackPanel>
 
-                        <UniformGrid Rows="1" Margin="0,10,0,0">
-                            <Button x:Name="ClockTabTimer" Style="{StaticResource ChipButton}" Height="26" Content="Таймер" Click="ClockTabTimer_Click"/>
-                            <Button x:Name="ClockTabStopwatch" Style="{StaticResource ChipButton}" Height="26" Content="Секундомер" Click="ClockTabStopwatch_Click"/>
-                            <Button x:Name="ClockTabAlarm" Style="{StaticResource ChipButton}" Height="26" Content="Будильник" Click="ClockTabAlarm_Click"/>
-                        </UniformGrid>
+                        <local:Segments x:Name="ClockModeSegments" Labels="Таймер|Секундомер|Будильник"
+                                        Height="28" Margin="2,10,2,0" Changed="ClockModeSegments_Changed"/>
                     </StackPanel>
                 </Grid>
 

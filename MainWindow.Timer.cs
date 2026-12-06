@@ -250,32 +250,46 @@ public partial class MainWindow
     void TimerRow_Click(object sender, RoutedEventArgs e)
     {
         if (!_countdown.IsActive && IsStopwatchActive) _clockMode = 1;
-        SyncClockMode();
+        SyncClockMode(false);
         SyncAlarmUi();
         UpdateStopwatch();
         ShowPanel(_countdown.IsActive ? Panel.Timer : Panel.TimerSet);
     }
 
-    void ClockTabTimer_Click(object sender, RoutedEventArgs e) { _clockMode = 0; SyncClockMode(); }
-    void ClockTabStopwatch_Click(object sender, RoutedEventArgs e) { _clockMode = 1; SyncClockMode(); }
-    void ClockTabAlarm_Click(object sender, RoutedEventArgs e) { _clockMode = 2; SyncClockMode(); SyncAlarmUi(); }
-
-    void SyncClockMode()
+    void ClockModeSegments_Changed(int index)
     {
-        TimerModePanel.Visibility = _clockMode == 0 ? Visibility.Visible : Visibility.Collapsed;
-        StopwatchModePanel.Visibility = _clockMode == 1 ? Visibility.Visible : Visibility.Collapsed;
-        AlarmModePanel.Visibility = _clockMode == 2 ? Visibility.Visible : Visibility.Collapsed;
+        int prev = _clockMode;
+        _clockMode = Math.Clamp(index, 0, 2);
+        if (_clockMode == 2) SyncAlarmUi();
+        SyncClockMode(true, _clockMode >= prev ? 1 : -1);
+    }
+
+    void SyncClockMode(bool animate = false, int dir = 1)
+    {
+        ClockModeSegments.Set(_clockMode, animate);
+
+        StackPanel[] panels = [TimerModePanel, StopwatchModePanel, AlarmModePanel];
+        TranslateTransform[] slides = [TimerModeSlide, StopwatchModeSlide, AlarmModeSlide];
+        for (int i = 0; i < panels.Length; i++)
+        {
+            bool active = i == _clockMode;
+            panels[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            if (active && animate)
+            {
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                panels[i].BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(220)) { EasingFunction = ease });
+                slides[i].BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(dir * 18, 0, Ms(240)) { EasingFunction = ease });
+            }
+            else if (active)
+            {
+                panels[i].BeginAnimation(OpacityProperty, null);
+                panels[i].Opacity = 1;
+                slides[i].BeginAnimation(TranslateTransform.XProperty, null);
+                slides[i].X = 0;
+            }
+        }
 
         SolidColorBrush[] tabColors = [_orange, StopwatchBlue, _green];
-        Button[] tabs = [ClockTabTimer, ClockTabStopwatch, ClockTabAlarm];
-        for (int i = 0; i < tabs.Length; i++)
-        {
-            bool picked = i == _clockMode;
-            if (picked) tabs[i].Background = Shades.Frozen(new SolidColorBrush(tabColors[i].Color.WithAlpha(0.24)));
-            else tabs[i].ClearValue(BackgroundProperty);
-            tabs[i].Foreground = picked ? tabColors[i] : Brushes.White;
-            tabs[i].FontWeight = picked ? FontWeights.SemiBold : FontWeights.Normal;
-        }
         if (!_countdown.IsActive)
         {
             _timerTint.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(tabColors[_clockMode].Color, Ms(220)));
