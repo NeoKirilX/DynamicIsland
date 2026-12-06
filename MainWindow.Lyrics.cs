@@ -177,8 +177,8 @@ public partial class MainWindow
         Canvas.SetTop(next, Math.Round((LyricBox.Height - next.DesiredSize.Height) / 2));
 
         double bubbleReserve = Settings.Notch ? BubbleExtraWidth() : 0;
-        double notchReserve = Settings.Notch ? 16 : 0;
-        double eqReserve = Settings.CompactEqualizer ? 24 + Settings.CompactEqBars * 4.5 : 16;
+        double notchReserve = Settings.Notch ? 12 : 0;
+        double eqReserve = Settings.CompactEqualizer ? Math.Max(41, 14 + Settings.CompactEqBars * 4.5) : 18;
         double totalInset = 36 + eqReserve + notchReserve;
         double maxCompactW = Math.Clamp(Settings.MaxIslandWidth, CompactMediaWidth, HostWidth - 16 - bubbleReserve);
         _compactMediaWidth = text.Length == 0
@@ -194,7 +194,7 @@ public partial class MainWindow
 
         next.Offset.X = overflow > 0 ? LyricFadeEdge : (box - width) / 2;
         next.Offset.BeginAnimation(TranslateTransform.XProperty, overflow > 0 ? CreateLyricScroll(overflow, seconds) : null);
-        next.Enter();
+        next.Enter(seconds > 0 && seconds < 0.65);
         StirLyrics();
     }
 

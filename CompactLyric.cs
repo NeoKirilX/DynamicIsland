@@ -72,10 +72,14 @@ public sealed class CompactLyric : FrameworkElement
     readonly List<TranslateTransform> _partShifts = [];
     readonly List<Point> _partMiddles = [];
     readonly LinearGradientBrush _karaokeMask = CreateKaraokeMask();
+    readonly FrameLoop _karaokeLoop;
     Parting? _parting;
     int _pieceCount;
     Size _size;
     AnimMode _mode;
+    bool _isWordless;
+    bool _karaokeActive;
+    double _karaokeTarget, _karaokeShown;
 
     static LinearGradientBrush CreateKaraokeMask()
     {
@@ -89,11 +93,41 @@ public sealed class CompactLyric : FrameworkElement
 
     internal void SetProgress(double progress, bool active)
     {
-        if (!active || _size.Width <= 1)
+        if (!active || _isWordless || _size.Width <= 1)
         {
+            _karaokeActive = false;
+            _karaokeLoop.Stop();
             if (OpacityMask != null) OpacityMask = null;
             return;
         }
+        double clamped = Math.Clamp(progress, 0, 1);
+        if (!_karaokeActive)
+        {
+            _karaokeActive = true;
+            _karaokeShown = clamped;
+        }
+        _karaokeTarget = clamped;
+        ApplyKaraokeMask(_karaokeShown);
+        if (Math.Abs(_karaokeTarget - _karaokeShown) > 0.002) _karaokeLoop.Start();
+    }
+
+    bool TickKaraoke(double dt)
+    {
+        if (!_karaokeActive || _isWordless || _size.Width <= 1) return false;
+        double diff = _karaokeTarget - _karaokeShown;
+        if (Math.Abs(diff) <= 0.001)
+        {
+            _karaokeShown = _karaokeTarget;
+            ApplyKaraokeMask(_karaokeShown);
+            return false;
+        }
+        _karaokeShown += diff * Math.Min(1.0, dt * 16.0);
+        ApplyKaraokeMask(_karaokeShown);
+        return true;
+    }
+
+    void ApplyKaraokeMask(double progress)
+    {
         double w = _size.Width;
         const double edge = 18.0;
         double at = Math.Clamp(progress, 0, 1) * (w + edge) - edge;
@@ -106,6 +140,7 @@ public sealed class CompactLyric : FrameworkElement
     public CompactLyric()
     {
         _visuals = new VisualCollection(this);
+        _karaokeLoop = new FrameLoop(TickKaraoke);
         RenderTransform = new TransformGroup { Children = { Offset, Centring } };
     }
 
@@ -126,6 +161,49 @@ public sealed class CompactLyric : FrameworkElement
     internal void Show(string text, Brush brush, double maxWidth, LyricChange change, bool preview = false)
     {
         Text = text;
+        _karaokeActive = false;
+        _karaokeShown = _karaokeTarget = 0;
+        _karaokeLoop.Stop();
+        OpacityMask = null;
+        Offset.BeginAnimation(TranslateTransform.YProperty, null);
+        Offset.Y = 0;
+
+        _isWordless = Lyric.IsWordless(text);
+        if (_isWordless)
+        {
+            FormattedText sample = Format("...", brush);
+            _size = new Size(34, Math.Max(sample.Height, 16));
+            _mode = AnimMode.Bounce;
+            _visuals.Clear();
+            _partShifts.Clear();
+            _partMiddles.Clear();
+            _pieceCount = 3;
+            var visual = new ContainerVisual();
+            _visuals.Add(visual);
+            var pieces = new Piece[3];
+            double cy = _size.Height / 2;
+            for (int i = 0; i < 3; i++)
+            {
+                double cx = 7 + i * 10;
+                Brush fill = brush.Clone();
+                var size = new ScaleTransform(1, 1, cx, cy);
+                var rotate = new RotateTransform(0, cx, cy);
+                var shift = new TranslateTransform();
+                var part = new TranslateTransform();
+                _partShifts.Add(part);
+                _partMiddles.Add(new Point(cx, cy));
+                var dotVis = new DrawingVisual { Transform = new TransformGroup { Children = { size, rotate, shift, part } } };
+                using (DrawingContext dc = dotVis.RenderOpen())
+                    dc.DrawEllipse(fill, null, new Point(cx, cy), 2.7, 2.7);
+                visual.Children.Add(dotVis);
+                pieces[i] = new Piece(fill, size, shift, rotate, i);
+            }
+            _clusters = [new Cluster(visual, pieces)];
+            _parting = null;
+            InvalidateMeasure();
+            return;
+        }
+
         string shown = Fit(text, maxWidth);
         FormattedText whole = Format(shown, brush);
         _size = new Size(whole.WidthIncludingTrailingWhitespace, whole.Height);
@@ -170,20 +248,32 @@ public sealed class CompactLyric : FrameworkElement
     double FlyHeight => Math.Clamp(Settings.LyricAnimHeight * 0.35, 6.0, 14.0);
     double StaggerFrac => Math.Clamp(Settings.LyricAnimStagger / 80.0, 0.12, 0.55);
 
-    internal void Enter()
+    internal void Enter(bool fast = false)
     {
         BeginAnimation(OpacityProperty, null);
         Offset.BeginAnimation(TranslateTransform.YProperty, null);
         Effect = null;
         Opacity = 1;
 
-        double totalMs = BaseEnterMs / SpeedFactor;
-        double waitBaseMs = EnterWaitMs / SpeedFactor;
-        double fly = FlyHeight;
+        if (_isWordless)
+        {
+            foreach (Cluster cluster in _clusters)
+            {
+                foreach (Piece p in cluster.Pieces)
+                {
+                    p.Animate(0.35, 1.0, 0, 0, 1.5, -1.5, 0.85, 1.12, 0, 0,
+                        TimeSpan.FromMilliseconds(p.Index * 140), TimeSpan.FromMilliseconds(480), Settle, Settle);
+                }
+            }
+            return;
+        }
+
+        double totalMs = (fast ? 170 : BaseEnterMs) / SpeedFactor;
+        double waitBaseMs = (fast ? 0 : EnterWaitMs) / SpeedFactor;
+        double fly = fast ? Math.Min(FlyHeight, 6.0) : FlyHeight;
 
         if (_mode == AnimMode.Slide)
         {
-            this.AnimateBlur(LineBlur, 0, Ms(totalMs * 0.8), Settle);
             Offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fly, 0, Ms(totalMs)) { EasingFunction = Settle });
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(totalMs * 0.8)));
             return;
@@ -196,7 +286,6 @@ public sealed class CompactLyric : FrameworkElement
 
         foreach (Cluster cluster in _clusters)
         {
-            double minDelay = double.MaxValue, maxDelay = 0;
             foreach (Piece p in cluster.Pieces)
             {
                 double rel = (double)p.Index / n;
@@ -207,8 +296,6 @@ public sealed class CompactLyric : FrameworkElement
                     _ => StaggerFrac * rel,
                 };
                 double delayMs = waitBaseMs + (dFrac / Math.Max(StaggerFrac, 0.01)) * staggerMs;
-                minDelay = Math.Min(minDelay, delayMs);
-                maxDelay = Math.Max(maxDelay, delayMs);
 
                 double fromDx = _mode == AnimMode.Letters ? Math.Sin(p.Index * 1.5) * 4.0 : 0;
                 double fromDy = _mode == AnimMode.Zoom ? 2.0 : fly;
@@ -222,17 +309,12 @@ public sealed class CompactLyric : FrameworkElement
                 p.Animate(0, 1, fromDx, 0, fromDy, 0, fromScale, 1.0, fromRot, 0,
                     TimeSpan.FromMilliseconds(delayMs), TimeSpan.FromMilliseconds(runMs), travel, Settle);
             }
-
-            if (_mode is AnimMode.Wave or AnimMode.Zoom && cluster.Pieces.Length > 0)
-            {
-                cluster.Haze(LetterBlur, 0, TimeSpan.FromMilliseconds(minDelay),
-                    TimeSpan.FromMilliseconds(runMs + (maxDelay - minDelay)), Settle);
-            }
         }
     }
 
     internal void Leave(bool snap)
     {
+        _karaokeLoop.Stop();
         if (snap)
         {
             BeginAnimation(OpacityProperty, null);
@@ -245,7 +327,6 @@ public sealed class CompactLyric : FrameworkElement
 
         if (_mode == AnimMode.Slide)
         {
-            this.AnimateBlur(0, LineBlur, Ms(totalMs * 0.85), keep: true);
             Offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-fly, Ms(totalMs)) { EasingFunction = Sink });
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(totalMs * 0.85)));
             return;
@@ -257,7 +338,6 @@ public sealed class CompactLyric : FrameworkElement
 
         foreach (Cluster cluster in _clusters)
         {
-            double minDelay = double.MaxValue, maxDelay = 0;
             foreach (Piece p in cluster.Pieces)
             {
                 double rel = (double)p.Index / n;
@@ -268,8 +348,6 @@ public sealed class CompactLyric : FrameworkElement
                     _ => StaggerFrac * rel,
                 };
                 double delayMs = (dFrac / Math.Max(StaggerFrac, 0.01)) * staggerMs;
-                minDelay = Math.Min(minDelay, delayMs);
-                maxDelay = Math.Max(maxDelay, delayMs);
 
                 double toDx = _mode switch
                 {
@@ -288,12 +366,6 @@ public sealed class CompactLyric : FrameworkElement
                 };
                 p.Animate(1, 0, 0, toDx, 0, toDy, 1.0, toScale, 0, toRot,
                     TimeSpan.FromMilliseconds(delayMs), TimeSpan.FromMilliseconds(runMs), Launch, Launch);
-            }
-
-            if (_mode is AnimMode.Wave or AnimMode.Zoom && cluster.Pieces.Length > 0)
-            {
-                cluster.Haze(0, LetterBlur, TimeSpan.FromMilliseconds(minDelay),
-                    TimeSpan.FromMilliseconds(runMs + (maxDelay - minDelay)), Launch);
             }
         }
     }

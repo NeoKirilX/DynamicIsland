@@ -347,8 +347,8 @@ public partial class MainWindow
 
                 MediaView.Width = w;
                 MediaView.Height = Math.Max(h, PillShapes[View.Media].Height);
-                double notchInset = Settings.Notch ? 8 : 0;
-                double eqReserve = Settings.CompactEqualizer ? 24 + Settings.CompactEqBars * 4.5 : 16;
+                double notchInset = Settings.Notch ? 6 : 0;
+                double eqReserve = Settings.CompactEqualizer ? Math.Max(41, 14 + Settings.CompactEqBars * 4.5) : 18;
                 LyricBox.Margin = new Thickness(36 + extraLeft + leanL + notchInset, 0, eqReserve + extraRight + leanR + notchInset, 0);
                 CentreLyrics();
             }
@@ -375,7 +375,7 @@ public partial class MainWindow
         double extraRight = splitLeft ? 0 : bubbleExtra;
         double leanL = _view == View.Media ? _leanExpandLeft.Value : 0;
         double leanR = _view == View.Media ? _leanExpandRight.Value : 0;
-        double notchInset = (_view == View.Media && Settings.Notch) ? 8 : 0;
+        double notchInset = (_view == View.Media && Settings.Notch) ? 6 : 0;
 
         double baseW = pill.Width;
         double baseLeft = pill.Left;
