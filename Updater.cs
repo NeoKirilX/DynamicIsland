@@ -13,7 +13,8 @@ sealed class Updater
 
     public const string RestartedFlag = "--updated";
 
-    const string LatestReleaseUrl = "https://api.github.com/repos/NeoKirilX/DynamicIsland/releases/latest";
+    const string LatestReleaseUrl = "https://dynamic-island-updates-api.vercel.app/latest";
+    const string FallbackReleaseUrl = "https://api.github.com/repos/NeoKirilX/DynamicIsland/releases/latest";
     static string AssetName => OperatingSystem.IsLinux() ? "DynamicIsland.AppImage" : "DynamicIsland.exe";
     static bool MatchesPlatformAsset(string? name) => !string.IsNullOrEmpty(name) &&
         (OperatingSystem.IsLinux()
@@ -67,7 +68,16 @@ sealed class Updater
         try
         {
             using var timeout = new CancellationTokenSource(CheckTimeout);
-            using var document = JsonDocument.Parse(await Http.GetStringAsync(LatestReleaseUrl, timeout.Token));
+            string json;
+            try
+            {
+                json = await Http.GetStringAsync(LatestReleaseUrl, timeout.Token);
+            }
+            catch
+            {
+                json = await Http.GetStringAsync(FallbackReleaseUrl, timeout.Token);
+            }
+            using var document = JsonDocument.Parse(json);
             JsonElement release = document.RootElement;
             LatestVersion = Normalize(Version.Parse(release.GetProperty("tag_name").GetString()!.TrimStart('v')));
             Notes = release.TryGetProperty("body", out JsonElement body) ? ParseNotes(body.GetString() ?? "") : [];
