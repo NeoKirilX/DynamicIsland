@@ -465,6 +465,7 @@
         <Grid.RenderTransform>
             <TransformGroup>
                 <TranslateTransform x:Name="RootMove"/>
+                <TranslateTransform x:Name="AlarmShake"/>
                 <TranslateTransform x:Name="RootLean"/>
                 <ScaleTransform x:Name="RootSize"/>
             </TransformGroup>

@@ -187,7 +187,7 @@ public partial class MainWindow
         Notify(Glyph.Bell, _orange, "Таймер", "Время вышло · " + total, RingNoticeSeconds, true);
         NoticeTurn.CenterY = BellPivotY;
         NoticeTurn.BeginAnimation(RotateTransform.AngleProperty, Rounds(Sway(TimeSpan.Zero, RingSwingTime, 24, -22, 17, -13, 8, -4, 0)));
-        RootMove.BeginAnimation(TranslateTransform.XProperty, Rounds(Sway(TimeSpan.Zero, RingSwingTime * 0.7, -3.5, 3.5, -3, 3, -2, 1.5, -1, 0)));
+        AlarmShake.BeginAnimation(TranslateTransform.XProperty, Rounds(Sway(TimeSpan.Zero, RingSwingTime * 0.7, -3.5, 3.5, -3, 3, -2, 1.5, -1, 0)));
         Body.StartFlashing(_orange.Color, RingPeriod);
         UpdateTargets();
 
@@ -206,7 +206,16 @@ public partial class MainWindow
         _alarm.Stop();
         Body.StopFlashing();
         NoticeTurn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, Ms(160)));
-        RootMove.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Ms(160)));
+        var stopShake = new DoubleAnimation(0, Ms(160));
+        stopShake.Completed += (_, _) =>
+        {
+            if (!_ringing)
+            {
+                AlarmShake.BeginAnimation(TranslateTransform.XProperty, null);
+                AlarmShake.X = 0;
+            }
+        };
+        AlarmShake.BeginAnimation(TranslateTransform.XProperty, stopShake);
     }
 
     void SetMinutes(int minutes)
@@ -461,7 +470,7 @@ public partial class MainWindow
         var shake = Sway(TimeSpan.Zero, RingSwingTime * 0.7, -3.5, 3.5, -3, 3, -2, 1.5, -1, 0);
         shake.Duration = RingPeriod;
         shake.RepeatBehavior = RepeatBehavior.Forever;
-        RootMove.BeginAnimation(TranslateTransform.XProperty, shake);
+        AlarmShake.BeginAnimation(TranslateTransform.XProperty, shake);
         Body.StartFlashing(_orange.Color, RingPeriod);
         UpdateTargets();
     }
