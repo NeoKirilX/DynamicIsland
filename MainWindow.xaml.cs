@@ -36,7 +36,7 @@ public partial class MainWindow : Window
         [View.IdleBig] = new(320, 164, 38),
         [View.TimerBig] = new(368, 96, 32),
         [View.StopwatchBig] = new(378, 96, 32),
-        [View.TimerSet] = new(320, 258, 38),
+        [View.TimerSet] = new(320, 296, 38),
         [View.RecordBig] = new(370, 96, 32),
         [View.RecordSet] = new(320, 92, 40),
         [View.Menu] = new(316, 390, 34),
@@ -218,6 +218,14 @@ public partial class MainWindow : Window
         _ticker.Tick += (_, _) => OnTick();
         Loaded += OnLoaded;
         Deactivated += OnDeactivated;
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        Closed += (_, _) => Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+    }
+
+    void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+            Dispatcher.InvokeAsync(CheckAlarmsAfterSleep);
     }
 
     void PrepareViews()
@@ -695,8 +703,8 @@ public partial class MainWindow : Window
     {
         View.Idle => PillShapes[view] with { Width = (HasIdleWeather ? 172 : 118) + BubbleExtraWidth() },
         View.Media => PillShapes[view] with { Width = _compactMediaWidth + BubbleExtraWidth() },
-        View.Timer => PillShapes[view] with { Width = (_countdown.Remaining.TotalHours >= 1 ? 148 : 132) + BubbleExtraWidth() },
-        View.Stopwatch => PillShapes[view] with { Width = (_stopwatch.Elapsed.TotalHours >= 1 ? 148 : 132) + BubbleExtraWidth() },
+        View.Timer => PillShapes[view] with { Width = (_countdown.Remaining.TotalHours >= 1 ? 156 : 132) + BubbleExtraWidth() },
+        View.Stopwatch => PillShapes[view] with { Width = (_stopwatch.Elapsed.TotalHours >= 1 ? 156 : 132) + BubbleExtraWidth() },
         View.Record => PillShapes[view] with { Width = PillShapes[view].Width + BubbleExtraWidth() },
         View.TimerBig => PillShapes[view] with { Width = _countdown.Remaining.TotalHours >= 1 ? 368 : 340 },
         View.StopwatchBig => PillShapes[view] with { Width = _stopwatch.Elapsed.TotalHours >= 1 ? 378 : 352 },

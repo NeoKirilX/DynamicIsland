@@ -301,9 +301,11 @@ public partial class MainWindow
 
         FitMediaViews(w, h);
         if (_morphing) FitViews(w, h);
-        else if (_view is View.Idle or View.Timer or View.Record)
+        else if (_view is View.Idle or View.Timer or View.Stopwatch or View.Record)
         {
             double extra = Settings.Notch ? BubbleExtraWidth() : 0;
+            if (_view == View.Timer) TimerView.Width = Math.Max(w - extra, 132);
+            else if (_view == View.Stopwatch) StopwatchView.Width = Math.Max(w - extra, 132);
             OffsetOf(_views[_view]).X = extra > 0 ? (Settings.IslandAlign == IslandAlign.Right ? extra / 2 : -extra / 2) : 0;
         }
         ApplyMotionBlur();

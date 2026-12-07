@@ -28,11 +28,14 @@ public partial class MainWindow
     bool IsStopwatchActive => _stopwatch.IsRunning || _stopwatch.Elapsed > TimeSpan.Zero;
     bool _swPauseIconShown = true;
     readonly ScaleTransform _ringPulse = new(1, 1), _bigTimerPulse = new(1, 1);
-    bool _ringing, _urgent;
+    bool _ringing, _urgent, _ringIsAlarm;
+    DateTime _ringStartedAt;
+    string _ringingAlarmText = "";
     bool _pauseIconShown = true;
     int _setupMinutes = 25, _shownSeconds = -1;
     int _clockMode; // 0 = Timer, 1 = Stopwatch, 2 = Alarm
     int _lapTotal;
+    int _selectedAlarmIndex;
     string _lastAlarmMinuteKey = "";
     bool _bubbleHovered, _bubblePressed;
 
@@ -182,6 +185,8 @@ public partial class MainWindow
 
         StopTimer();
         _ringing = true;
+        _ringIsAlarm = false;
+        _ringStartedAt = DateTime.UtcNow;
         _alarm.Ring();
 
         Notify(Glyph.Bell, _orange, "Таймер", "Время вышло · " + total, RingNoticeSeconds, true);
@@ -203,6 +208,7 @@ public partial class MainWindow
     {
         if (!_ringing) return;
         _ringing = false;
+        _ringIsAlarm = false;
         _alarm.Stop();
         Body.StopFlashing();
         NoticeTurn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, Ms(160)));
@@ -359,7 +365,11 @@ public partial class MainWindow
         if (!_countdown.IsActive)
         {
             if (IsStopwatchActive) MenuTimer.Text = compactText;
-            else MenuTimer.Text = Settings.AlarmEnabled ? $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}" : "";
+            else
+            {
+                var next = NextEnabledAlarm();
+                MenuTimer.Text = next != null ? $"{next.Hour:00}:{next.Minute:00}" : "";
+            }
         }
     }
 
@@ -410,22 +420,133 @@ public partial class MainWindow
         UpdateTargets();
     }
 
+    AlarmEntry CurrentAlarm
+    {
+        get
+        {
+            if (Settings.Alarms.Count == 0) Settings.Alarms.Add(new AlarmEntry());
+            _selectedAlarmIndex = Math.Clamp(_selectedAlarmIndex, 0, Settings.Alarms.Count - 1);
+            return Settings.Alarms[_selectedAlarmIndex];
+        }
+    }
+
+    static bool MatchesRepeatDay(AlarmRepeat repeat, DayOfWeek day) => repeat switch
+    {
+        AlarmRepeat.Weekdays => day is >= DayOfWeek.Monday and <= DayOfWeek.Friday,
+        AlarmRepeat.Weekends => day is DayOfWeek.Saturday or DayOfWeek.Sunday,
+        _ => true,
+    };
+
+    static DateTime? NextTriggerFor(AlarmEntry alarm, DateTime now)
+    {
+        if (!alarm.Enabled) return null;
+        for (int d = 0; d <= 7; d++)
+        {
+            DateTime candidate = now.Date.AddDays(d).AddHours(alarm.Hour).AddMinutes(alarm.Minute);
+            if (candidate <= now) continue;
+            if (MatchesRepeatDay(alarm.Repeat, candidate.DayOfWeek)) return candidate;
+        }
+        return null;
+    }
+
+    static AlarmEntry? NextEnabledAlarm()
+    {
+        DateTime now = DateTime.Now;
+        AlarmEntry? best = null;
+        DateTime bestAt = DateTime.MaxValue;
+        foreach (var a in Settings.Alarms)
+        {
+            DateTime? t = NextTriggerFor(a, now);
+            if (t is { } at && at < bestAt)
+            {
+                bestAt = at;
+                best = a;
+            }
+        }
+        return best;
+    }
+
+    static string RepeatLabel(AlarmRepeat r) => r switch
+    {
+        AlarmRepeat.Weekdays => "Будни",
+        AlarmRepeat.Weekends => "Вых.",
+        AlarmRepeat.Daily => "Ежедн.",
+        _ => "Один раз",
+    };
+
+    static string ToneLabel(int t) => t switch
+    {
+        1 => "Мягкий",
+        2 => "Бодрый",
+        3 => "Звон",
+        _ => "Классика",
+    };
+
     void AdjustAlarmMinutes(int delta)
     {
-        int total = (Settings.AlarmHour * 60 + Settings.AlarmMinute + delta) % 1440;
+        var a = CurrentAlarm;
+        int total = (a.Hour * 60 + a.Minute + delta) % 1440;
         if (total < 0) total += 1440;
-        Settings.AlarmHour = total / 60;
-        Settings.AlarmMinute = total % 60;
+        a.Hour = total / 60;
+        a.Minute = total % 60;
+        Settings.SaveAlarms();
         SyncAlarmUi();
     }
 
     void SyncAlarmUi()
     {
-        AlarmText.Text = $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}";
-        AlarmStatusText.Text = Settings.AlarmEnabled ? $"Включён на {Settings.AlarmHour:00}:{Settings.AlarmMinute:00}" : "Выключен";
-        AlarmStatusText.Foreground = Settings.AlarmEnabled ? _green : (Brush)FindResource("Dim");
-        AlarmToggleBtn.Content = Settings.AlarmEnabled ? "Выключить будильник" : "Включить будильник";
-        if (Settings.AlarmEnabled)
+        var alarms = Settings.Alarms;
+        var a = CurrentAlarm;
+
+        AlarmSlotsPanel.Children.Clear();
+        for (int i = 0; i < alarms.Count; i++)
+        {
+            int idx = i;
+            var item = alarms[i];
+            var btn = new Button
+            {
+                Style = (Style)FindResource("ChipButton"),
+                Height = 22,
+                Padding = new Thickness(7, 0, 7, 0),
+                Margin = new Thickness(0, 0, 4, 0),
+                FontSize = 11,
+                Content = $"{item.Hour:00}:{item.Minute:00}",
+                Foreground = idx == _selectedAlarmIndex ? _green : (item.Enabled ? Brushes.White : (Brush)FindResource("Dim")),
+                FontWeight = idx == _selectedAlarmIndex ? FontWeights.SemiBold : FontWeights.Normal,
+            };
+            if (idx == _selectedAlarmIndex)
+                btn.Background = Shades.Frozen(new SolidColorBrush(_green.Color.WithAlpha(0.24)));
+            btn.Click += (_, _) => { _selectedAlarmIndex = idx; SyncAlarmUi(); };
+            AlarmSlotsPanel.Children.Add(btn);
+        }
+        AlarmAddBtn.IsEnabled = alarms.Count < 5;
+        AlarmDelBtn.IsEnabled = alarms.Count > 1;
+
+        AlarmHourText.Text = $"{a.Hour:00}";
+        AlarmMinuteText.Text = $"{a.Minute:00}";
+
+        if (a.Enabled && NextTriggerFor(a, DateTime.Now) is { } nextAt)
+        {
+            TimeSpan until = nextAt - DateTime.Now;
+            int totalMins = Math.Max(1, (int)Math.Ceiling(until.TotalMinutes));
+            int h = totalMins / 60, m = totalMins % 60;
+            AlarmStatusText.Text = h > 0 ? $"Через {h} ч {m} мин" : $"Через {m} мин";
+            AlarmStatusText.Foreground = _green;
+        }
+        else
+        {
+            AlarmStatusText.Text = "Выключен";
+            AlarmStatusText.Foreground = (Brush)FindResource("Dim");
+        }
+
+        bool muted = _audio.TryGetVolume(out float lvl, out bool isMuted) && (isMuted || lvl <= 0.01f);
+        AlarmMuteWarning.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
+
+        AlarmRepeatBtn.Content = "Повтор: " + RepeatLabel(a.Repeat);
+        AlarmToneBtn.Content = "Звук: " + ToneLabel(Settings.AlarmTone);
+
+        AlarmToggleBtn.Content = a.Enabled ? "Выключить будильник" : "Включить будильник";
+        if (a.Enabled)
         {
             AlarmToggleBtn.Background = Shades.Frozen(new SolidColorBrush(_green.Color.WithAlpha(0.24)));
             AlarmToggleBtn.Foreground = _green;
@@ -437,31 +558,90 @@ public partial class MainWindow
         }
     }
 
+    void AlarmAdd_Click(object sender, RoutedEventArgs e)
+    {
+        if (Settings.Alarms.Count >= 5) return;
+        var next = DateTime.Now.AddHours(1);
+        Settings.Alarms.Add(new AlarmEntry { Hour = next.Hour, Minute = 0, Enabled = false });
+        _selectedAlarmIndex = Settings.Alarms.Count - 1;
+        Settings.SaveAlarms();
+        SyncAlarmUi();
+    }
+
+    void AlarmDel_Click(object sender, RoutedEventArgs e)
+    {
+        if (Settings.Alarms.Count <= 1) return;
+        Settings.Alarms.RemoveAt(_selectedAlarmIndex);
+        _selectedAlarmIndex = Math.Clamp(_selectedAlarmIndex, 0, Settings.Alarms.Count - 1);
+        Settings.SaveAlarms();
+        SyncAlarmUi();
+    }
+
+    void AlarmHour_Wheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        AdjustAlarmMinutes(e.Delta > 0 ? 60 : -60);
+    }
+
+    void AlarmHour_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        AdjustAlarmMinutes(60);
+    }
+
+    void AlarmMinute_Wheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        AdjustAlarmMinutes(e.Delta > 0 ? 1 : -1);
+    }
+
+    void AlarmMinute_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        AdjustAlarmMinutes(1);
+    }
+
+    void AlarmRepeat_Click(object sender, RoutedEventArgs e)
+    {
+        var a = CurrentAlarm;
+        a.Repeat = (AlarmRepeat)(((int)a.Repeat + 1) % 4);
+        Settings.SaveAlarms();
+        SyncAlarmUi();
+    }
+
+    void AlarmTone_Click(object sender, RoutedEventArgs e)
+    {
+        Settings.AlarmTone = (Settings.AlarmTone + 1) % 4;
+        SyncAlarmUi();
+    }
+
     void AlarmLess_Click(object sender, RoutedEventArgs e) => AdjustAlarmMinutes(-1);
     void AlarmMore_Click(object sender, RoutedEventArgs e) => AdjustAlarmMinutes(1);
     void AlarmPreset_Click(object sender, RoutedEventArgs e) => AdjustAlarmMinutes(int.Parse((string)((Button)sender).Tag));
 
     void AlarmToggle_Click(object sender, RoutedEventArgs e)
     {
-        Settings.AlarmEnabled = !Settings.AlarmEnabled;
+        CurrentAlarm.Enabled = !CurrentAlarm.Enabled;
         _lastAlarmMinuteKey = "";
+        Settings.SaveAlarms();
         SyncAlarmUi();
     }
 
-    void UpdateAlarm()
+    void TriggerAlarmRing(AlarmEntry alarm)
     {
-        if (!Settings.AlarmEnabled || _ringing) return;
-        DateTime now = DateTime.Now;
-        if (now.Hour != Settings.AlarmHour || now.Minute != Settings.AlarmMinute) return;
-        string key = now.ToString("yyyyMMddHHmm");
-        if (key == _lastAlarmMinuteKey) return;
-        _lastAlarmMinuteKey = key;
-        Settings.AlarmEnabled = false;
-        SyncAlarmUi();
-
+        SilenceAlarm();
         _ringing = true;
-        _alarm.Ring();
-        Notify(Glyph.Bell, _orange, "Будильник", $"{Settings.AlarmHour:00}:{Settings.AlarmMinute:00}", RingNoticeSeconds, true);
+        _ringIsAlarm = true;
+        _ringStartedAt = DateTime.UtcNow;
+        _ringingAlarmText = $"{alarm.Hour:00}:{alarm.Minute:00}";
+        _alarm.Ring(isAlarm: true);
+
+        string title = string.IsNullOrWhiteSpace(alarm.Label) ? "Будильник" : alarm.Label;
+        Notify(
+            Glyph.Bell, _green, title, _ringingAlarmText, 90, force: true,
+            actionLabel: "Стоп", action: SilenceAlarm,
+            secondaryLabel: "+5м", secondary: () => SnoozeAlarm(5)
+        );
         NoticeTurn.CenterY = BellPivotY;
         var swing = Sway(TimeSpan.Zero, RingSwingTime, 24, -22, 17, -13, 8, -4, 0);
         swing.Duration = RingPeriod;
@@ -471,8 +651,98 @@ public partial class MainWindow
         shake.Duration = RingPeriod;
         shake.RepeatBehavior = RepeatBehavior.Forever;
         AlarmShake.BeginAnimation(TranslateTransform.XProperty, shake);
-        Body.StartFlashing(_orange.Color, RingPeriod);
+        Body.StartFlashing(_green.Color, RingPeriod);
         UpdateTargets();
+    }
+
+    void SnoozeAlarm(int minutes)
+    {
+        SilenceAlarm();
+        DateTime snoozeAt = DateTime.Now.AddMinutes(minutes);
+        var snoozeEntry = new AlarmEntry { Hour = snoozeAt.Hour, Minute = snoozeAt.Minute, Enabled = true, Repeat = AlarmRepeat.Once, Label = "Отложено" };
+        if (Settings.Alarms.Count < 5)
+        {
+            Settings.Alarms.Add(snoozeEntry);
+            _selectedAlarmIndex = Settings.Alarms.Count - 1;
+        }
+        else
+        {
+            CurrentAlarm.Hour = snoozeAt.Hour;
+            CurrentAlarm.Minute = snoozeAt.Minute;
+            CurrentAlarm.Enabled = true;
+            CurrentAlarm.Repeat = AlarmRepeat.Once;
+        }
+        _lastAlarmMinuteKey = "";
+        Settings.SaveAlarms();
+        SyncAlarmUi();
+        Notify(Glyph.Bell, _green, "Отложено", $"Сработает в {snoozeAt:HH:mm}", 3.5);
+    }
+
+    void CheckAlarmsAfterSleep()
+    {
+        DateTime now = DateTime.Now;
+        bool changed = false;
+        foreach (var alarm in Settings.Alarms.ToList())
+        {
+            if (!alarm.Enabled || !MatchesRepeatDay(alarm.Repeat, now.DayOfWeek)) continue;
+            DateTime scheduled = now.Date.AddHours(alarm.Hour).AddMinutes(alarm.Minute);
+            double minsAgo = (now - scheduled).TotalMinutes;
+            if (minsAgo is >= 0 and <= 5)
+            {
+                if (alarm.Repeat == AlarmRepeat.Once) { alarm.Enabled = false; changed = true; }
+                TriggerAlarmRing(alarm);
+                break;
+            }
+            if (minsAgo is > 5 and <= 120)
+            {
+                if (alarm.Repeat == AlarmRepeat.Once) { alarm.Enabled = false; changed = true; }
+                Notify(Glyph.Bell, _orange, "Пропущен будильник", $"{alarm.Hour:00}:{alarm.Minute:00}", 6);
+            }
+        }
+        if (changed)
+        {
+            Settings.SaveAlarms();
+            if (AlarmModePanel.IsVisible) SyncAlarmUi();
+        }
+    }
+
+    void UpdateAlarm()
+    {
+        if (_ringing)
+        {
+            if ((DateTime.UtcNow - _ringStartedAt).TotalSeconds >= 90)
+            {
+                bool wasAlarm = _ringIsAlarm;
+                string timeText = _ringingAlarmText;
+                SilenceAlarm();
+                EndTransient();
+                if (wasAlarm && timeText.Length > 0)
+                    Notify(Glyph.Bell, _orange, "Пропущен будильник", timeText, 6);
+            }
+            return;
+        }
+
+        DateTime now = DateTime.Now;
+        if (AlarmModePanel.IsVisible && _ticks % 20 == 0) SyncAlarmUi();
+
+        foreach (var alarm in Settings.Alarms)
+        {
+            if (!alarm.Enabled || !MatchesRepeatDay(alarm.Repeat, now.DayOfWeek)) continue;
+            if (now.Hour != alarm.Hour || now.Minute != alarm.Minute) continue;
+
+            string key = $"{now:yyyyMMddHHmm}_{alarm.Hour:00}{alarm.Minute:00}";
+            if (key == _lastAlarmMinuteKey) continue;
+            _lastAlarmMinuteKey = key;
+
+            if (alarm.Repeat == AlarmRepeat.Once)
+            {
+                alarm.Enabled = false;
+                Settings.SaveAlarms();
+            }
+            if (AlarmModePanel.IsVisible) SyncAlarmUi();
+            TriggerAlarmRing(alarm);
+            break;
+        }
     }
 
     void TimerLess_Click(object sender, RoutedEventArgs e) => SetMinutes(_setupMinutes - 1);

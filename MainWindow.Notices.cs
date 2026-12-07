@@ -10,10 +10,10 @@ public partial class MainWindow
     const double NoticeSeconds = 3.2;
     static readonly TimeSpan NoticeIconDelay = TimeSpan.FromMilliseconds(160);
 
-    Action? _noticeOpen, _noticeAction;
+    Action? _noticeOpen, _noticeAction, _noticeSecondary;
 
     void Notify(Glyph icon, SolidColorBrush tint, string title, string text, double seconds = NoticeSeconds, bool force = false, Glyph? from = null, bool warn = false,
-        Action? open = null, string? actionLabel = null, Action? action = null)
+        Action? open = null, string? actionLabel = null, Action? action = null, string? secondaryLabel = null, Action? secondary = null)
     {
         if (_ringing && !force) return;
 
@@ -34,19 +34,35 @@ public partial class MainWindow
         NoticeText.Text = text;
         _noticeOpen = open;
         _noticeAction = action;
-        if (!string.IsNullOrEmpty(actionLabel) && action != null)
+        _noticeSecondary = secondary;
+
+        bool hasPrimary = !string.IsNullOrEmpty(actionLabel) && action != null;
+        bool hasSecondary = !string.IsNullOrEmpty(secondaryLabel) && secondary != null;
+        if (hasPrimary)
         {
             NoticeActionBtn.Content = actionLabel;
             NoticeActionBtn.Background = tint;
             NoticeActionBtn.Foreground = Brushes.Black;
             NoticeActionBtn.Visibility = System.Windows.Visibility.Visible;
-            NoticeTextStack.Margin = new System.Windows.Thickness(64, 0, 110, 0);
         }
         else
         {
             NoticeActionBtn.Visibility = System.Windows.Visibility.Collapsed;
-            NoticeTextStack.Margin = new System.Windows.Thickness(64, 0, 22, 0);
         }
+
+        if (hasSecondary)
+        {
+            NoticeSecondaryBtn.Content = secondaryLabel;
+            NoticeSecondaryBtn.Visibility = System.Windows.Visibility.Visible;
+        }
+        else
+        {
+            NoticeSecondaryBtn.Visibility = System.Windows.Visibility.Collapsed;
+        }
+
+        double rightMargin = hasPrimary && hasSecondary ? 148 : hasPrimary ? 110 : 22;
+        NoticeTextStack.Margin = new System.Windows.Thickness(64, 0, rightMargin, 0);
+
         ShowTransient(View.Notice, seconds, force);
         if (shown) FadeIn(NoticeView);
         AnimateNoticeIcon(icon, from, warn);
@@ -56,6 +72,16 @@ public partial class MainWindow
     {
         e.Handled = true;
         if (_noticeAction is { } act)
+        {
+            EndTransient();
+            act();
+        }
+    }
+
+    void NoticeSecondary_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_noticeSecondary is { } act)
         {
             EndTransient();
             act();

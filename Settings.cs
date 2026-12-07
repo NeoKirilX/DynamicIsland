@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Text.Json;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -108,6 +109,23 @@ enum LyricAnimStyle
     Wave,
     Bounce,
     Slide,
+}
+
+enum AlarmRepeat
+{
+    Once,
+    Weekdays,
+    Weekends,
+    Daily,
+}
+
+sealed class AlarmEntry
+{
+    public int Hour { get; set; } = 8;
+    public int Minute { get; set; }
+    public bool Enabled { get; set; }
+    public AlarmRepeat Repeat { get; set; } = AlarmRepeat.Once;
+    public string Label { get; set; } = "";
 }
 
 enum ComboCounterStyle
@@ -224,6 +242,8 @@ static class Settings
     static bool _alarmEnabled = ReadSwitch(nameof(AlarmEnabled), false);
     static int _alarmHour = Math.Clamp(Read(nameof(AlarmHour), 8), 0, 23);
     static int _alarmMinute = Math.Clamp(Read(nameof(AlarmMinute), 0), 0, 59);
+    static int _alarmTone = Math.Clamp(Read(nameof(AlarmTone), 0), 0, 3);
+    static List<AlarmEntry> _alarms = ReadAlarms();
 
     public static bool Dots
     {
@@ -745,6 +765,50 @@ static class Settings
     {
         get => _alarmMinute;
         set => Write(nameof(AlarmMinute), _alarmMinute = Math.Clamp(value, 0, 59));
+    }
+
+    public static int AlarmTone
+    {
+        get => _alarmTone;
+        set => Write(nameof(AlarmTone), _alarmTone = Math.Clamp(value, 0, 3));
+    }
+
+    public static List<AlarmEntry> Alarms => _alarms;
+
+    public static void SaveAlarms()
+    {
+        Write(nameof(Alarms), JsonSerializer.Serialize(_alarms));
+        if (_alarms.Count > 0)
+        {
+            AlarmEnabled = _alarms.Any(a => a.Enabled);
+            AlarmHour = _alarms[0].Hour;
+            AlarmMinute = _alarms[0].Minute;
+        }
+    }
+
+    static List<AlarmEntry> ReadAlarms()
+    {
+        string raw = Read(nameof(Alarms), "");
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            try
+            {
+                AlarmEntry[]? saved = JsonSerializer.Deserialize<AlarmEntry[]>(raw);
+                if (saved is { Length: > 0 })
+                {
+                    return saved.Take(5).Select(a => new AlarmEntry
+                    {
+                        Hour = Math.Clamp(a.Hour, 0, 23),
+                        Minute = Math.Clamp(a.Minute, 0, 59),
+                        Enabled = a.Enabled,
+                        Repeat = Enum.IsDefined(a.Repeat) ? a.Repeat : AlarmRepeat.Once,
+                        Label = a.Label ?? "",
+                    }).ToList();
+                }
+            }
+            catch { }
+        }
+        return [new AlarmEntry { Hour = _alarmHour, Minute = _alarmMinute, Enabled = _alarmEnabled }];
     }
 
     static LyricSource Known(LyricSource sources) => (sources & LyricSource.All) == 0 ? LyricSource.Usual : sources & LyricSource.All;
