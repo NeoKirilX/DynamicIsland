@@ -59,8 +59,11 @@ public partial class MainWindow
         _source = source;
 
         string artist = string.IsNullOrWhiteSpace(_media.Artist) ? UnknownArtist : _media.Artist;
-        TitleBig.Text = ToastTitle.Text = title;
-        ArtistBig.Text = ToastArtist.Text = _sourceName.Length > 0 ? _sourceName + " · " + artist : artist;
+        string artistLine = _sourceName.Length > 0 ? _sourceName + " · " + artist : artist;
+        IosEmoji.SetText(TitleBig, title);
+        IosEmoji.SetText(ToastTitle, title);
+        IosEmoji.SetText(ArtistBig, artistLine);
+        IosEmoji.SetText(ToastArtist, artistLine);
 
         if (!ReferenceEquals(_cover, _media.Art))
         {

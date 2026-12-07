@@ -41,6 +41,7 @@ public sealed class Lyric : FrameworkElement
     LinearGradientBrush[] _masks = [];
     Parting? _parting;
     FormattedText[] _letters = [];
+    string[] _letterStrings = [];
     Point[] _letterOrigins = [];
     int[] _letterRows = [];
     bool _partMoving;
@@ -140,6 +141,7 @@ public sealed class Lyric : FrameworkElement
 
         int[] starts = StringInfo.ParseCombiningCharacters(_words);
         var letters = new List<FormattedText>();
+        var letterStrings = new List<string>();
         var origins = new List<Point>();
         var rowsOf = new List<int>();
         var middles = new List<Point>();
@@ -150,13 +152,16 @@ public sealed class Lyric : FrameworkElement
 
             Rect box = shape.Bounds;
             int row = Math.Clamp((int)((box.Top + box.Height / 2) / LineHeight), 0, rows - 1);
-            letters.Add(new FormattedText(_words.Substring(start, length), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            string piece = _words.Substring(start, length);
+            letters.Add(new FormattedText(piece, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 face, FontSize, Brushes.White, pixelsPerDip) { LineHeight = LineHeight });
+            letterStrings.Add(piece);
             origins.Add(new Point(box.Left, row * LineHeight));
             rowsOf.Add(row);
             middles.Add(new Point(box.Left + box.Width / 2, (row + 0.5) * LineHeight));
         }
         _letters = [.. letters];
+        _letterStrings = [.. letterStrings];
         _letterOrigins = [.. origins];
         _letterRows = [.. rowsOf];
         _parting = new Parting([.. middles]);
@@ -254,7 +259,23 @@ public sealed class Lyric : FrameworkElement
             return;
         }
 
+        double lh = EffectiveLineHeight;
         for (int i = 0; i < _letters.Length; i++)
-            if (row == null || _letterRows[i] == row) dc.DrawText(_letters[i], _letterOrigins[i] + _parting[i]);
+        {
+            if (row != null && _letterRows[i] != row) continue;
+            Point origin = _letterOrigins[i] + _parting[i];
+            string piece = i < _letterStrings.Length ? _letterStrings[i] : "";
+            if (IosEmoji.IsEmoji(piece))
+            {
+                ImageSource? img = IosEmoji.Get(piece, InvalidateVisual);
+                if (img != null)
+                {
+                    double side = Math.Max(Math.Min(_letters[i].WidthIncludingTrailingWhitespace, lh * 0.92), 12);
+                    dc.DrawImage(img, new Rect(origin.X + (_letters[i].WidthIncludingTrailingWhitespace - side) / 2, origin.Y + (lh - side) / 2, side, side));
+                    continue;
+                }
+            }
+            dc.DrawText(_letters[i], origin);
+        }
     }
 }

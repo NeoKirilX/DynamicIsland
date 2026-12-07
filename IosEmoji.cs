@@ -4,6 +4,8 @@ using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -111,6 +113,59 @@ static class IosEmoji
         }
 
         return null;
+    }
+
+    public static void SetText(TextBlock tb, string text)
+    {
+        tb.Tag = text;
+        if (!ContainsEmoji(text))
+        {
+            tb.Text = text;
+            return;
+        }
+        tb.Inlines.Clear();
+        var plain = new StringBuilder();
+        var en = StringInfo.GetTextElementEnumerator(text);
+        while (en.MoveNext())
+        {
+            string g = en.GetTextElement();
+            if (IsEmoji(g))
+            {
+                if (plain.Length > 0)
+                {
+                    tb.Inlines.Add(new Run(plain.ToString()));
+                    plain.Clear();
+                }
+                ImageSource? img = Get(g, () =>
+                {
+                    if (tb.Tag as string == text) SetText(tb, text);
+                });
+                if (img != null)
+                {
+                    double side = Math.Max(tb.FontSize * 1.12, 12);
+                    var image = new Image
+                    {
+                        Source = img,
+                        Width = side,
+                        Height = side,
+                        Stretch = Stretch.Uniform,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 0, -2),
+                    };
+                    RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                    tb.Inlines.Add(new InlineUIContainer(image) { BaselineAlignment = BaselineAlignment.Center });
+                }
+                else
+                {
+                    tb.Inlines.Add(new Run(g));
+                }
+            }
+            else
+            {
+                plain.Append(g);
+            }
+        }
+        if (plain.Length > 0) tb.Inlines.Add(new Run(plain.ToString()));
     }
 
     static async Task<byte[]?> TryDownloadAsync(string key)

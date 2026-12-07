@@ -501,7 +501,20 @@ sealed class PointerLyric
         TextOptions.SetTextRenderingMode(words, TextRenderingMode.Grayscale);
         using (DrawingContext dc = words.RenderOpen())
         {
-            foreach ((FormattedText text, Point at) in texts) dc.DrawText(text, at);
+            foreach ((FormattedText text, Point at) in texts)
+            {
+                if (IosEmoji.IsEmoji(text.Text))
+                {
+                    ImageSource? img = IosEmoji.Get(text.Text);
+                    if (img != null)
+                    {
+                        double side = Math.Max(Math.Min(text.WidthIncludingTrailingWhitespace, text.Height * 0.92), 12);
+                        dc.DrawImage(img, new Rect(at.X + (text.WidthIncludingTrailingWhitespace - side) / 2, at.Y + (text.Height - side) / 2, side, side));
+                        continue;
+                    }
+                }
+                dc.DrawText(text, at);
+            }
         }
         var holder = new System.Windows.Media.ContainerVisual();
         holder.Children.Add(words);
