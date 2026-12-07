@@ -372,7 +372,8 @@ public sealed class CompactLyric : FrameworkElement
 
     static IEnumerable<(int Start, int Length)> Split(string text, AnimMode mode)
     {
-        if (mode == AnimMode.Slide) return text.Length > 0 ? [(0, text.Length)] : [];
+        if (mode == AnimMode.Slide && !IosEmoji.ContainsEmoji(text))
+            return text.Length > 0 ? [(0, text.Length)] : [];
 
         int[] starts = StringInfo.ParseCombiningCharacters(text);
         return starts
@@ -400,7 +401,31 @@ public sealed class CompactLyric : FrameworkElement
         _partMiddles.Add(new Point(box.Left + box.Width / 2, _size.Height / 2));
         var visual = new DrawingVisual { Transform = new TransformGroup { Children = { size, rotate, shift, part } } };
         TextOptions.SetTextHintingMode(visual, TextHintingMode.Animated);
-        using (DrawingContext dc = visual.RenderOpen()) dc.DrawText(Format(text.Substring(start, length), fill), new Point(box.Left, 0));
+        string pieceText = text.Substring(start, length);
+        void RenderPiece(ImageSource? emojiImg)
+        {
+            using DrawingContext dc = visual.RenderOpen();
+            if (emojiImg != null)
+            {
+                double side = Math.Max(Math.Min(box.Width, _size.Height * 0.92), 11);
+                double ex = box.Left + (box.Width - side) / 2;
+                double ey = (_size.Height - side) / 2;
+                dc.DrawImage(emojiImg, new Rect(ex, ey, side, side));
+            }
+            else
+            {
+                dc.DrawText(Format(pieceText, fill), new Point(box.Left, 0));
+            }
+        }
+        if (IosEmoji.IsEmoji(pieceText))
+        {
+            ImageSource? img = IosEmoji.Get(pieceText, () => RenderPiece(IosEmoji.Get(pieceText)));
+            RenderPiece(img);
+        }
+        else
+        {
+            RenderPiece(null);
+        }
         cluster.Children.Add(visual);
         return new Piece(fill, size, shift, rotate, index);
     }
@@ -417,7 +442,7 @@ public sealed class CompactLyric : FrameworkElement
         return cut;
     }
 
-    static readonly FontFamily EmojiAwareFont = new(new Uri("pack://application:,,,/"), "./Fonts/#SF Pro Text, Segoe UI Emoji, Segoe UI");
+    static readonly FontFamily EmojiAwareFont = new("pack://application:,,,/Fonts/#SF Pro Text, SF Pro Text, Segoe UI Emoji, Segoe UI");
 
     FormattedText Format(string text, Brush fill) => new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
         new Typeface(EmojiAwareFont, FontStyles.Normal, FontWeights.Medium, FontStretches.Normal),

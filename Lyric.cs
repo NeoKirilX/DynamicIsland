@@ -82,7 +82,7 @@ public sealed class Lyric : FrameworkElement
             return new Size(width, lh);
         }
 
-        var face = new Typeface(new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#SF Pro Text, Segoe UI Emoji, Segoe UI"), FontStyles.Normal,
+        var face = new Typeface(new FontFamily("pack://application:,,,/Fonts/#SF Pro Text, SF Pro Text, Segoe UI Emoji, Segoe UI"), FontStyles.Normal,
             _isSubline ? FontWeights.Medium : FontWeights.SemiBold, FontStretches.Normal);
         _text = new FormattedText(_words, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, EffectiveFontSize, Brushes.White,
             VisualTreeHelper.GetDpi(this).PixelsPerDip)
