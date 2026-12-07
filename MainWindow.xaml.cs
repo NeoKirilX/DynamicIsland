@@ -711,6 +711,7 @@ public partial class MainWindow : Window
         View.RecordBig => PillShapes[view] with { Width = _obs.Elapsed.TotalHours >= 1 ? 376 : 350 },
         View.MediaBig when _playerHasLyricRoom => PillShapes[view] with { Height = PlayerHeight + PlayerLyricsHeight },
         View.RecordSet => PillShapes[view] with { Width = RecordSetView.Width },
+        View.TimerSet => PillShapes[view] with { Height = _clockMode == 0 ? 258 : _clockMode == 1 ? 212 : 296 },
         View.Update => PillShapes[view] with { Height = UpdatePage.Height },
         View.Weather => PillShapes[view] with { Height = WeatherView.Height },
         View.Place => PillShapes[view] with { Height = PlaceView.Height },

@@ -218,8 +218,8 @@ public partial class MainWindow
         _bubbleStopwatch.Target = stopwatch ? 1 : 0;
         _bubbleShelf.Target = shelf ? 1 : 0;
         _bubbleUpdate.Target = update ? 1 : 0;
-        if (timer) _timerBubbleWidth.Target = _countdown.Remaining.TotalHours >= 1 ? 98 : TimerBubbleWidth;
-        if (stopwatch) _stopwatchBubbleWidth.Target = _stopwatch.Elapsed.TotalHours >= 1 ? 98 : StopwatchBubbleWidth;
+        if (timer) _timerBubbleWidth.Target = _countdown.Remaining.TotalHours >= 1 ? 88 : TimerBubbleWidth;
+        if (stopwatch) _stopwatchBubbleWidth.Target = _stopwatch.Elapsed.TotalHours >= 1 ? 88 : StopwatchBubbleWidth;
         if (shelf) _shelfBubbleWidth.Target = MeasureShelfBubble();
         if (_bubbleSplit.Value >= BarelyVisible) return;
 

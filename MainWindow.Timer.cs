@@ -69,7 +69,7 @@ public partial class MainWindow
     void StartTimer(TimeSpan total)
     {
         _countdown.Start(total);
-        _timerBubbleWidth.Target = total.TotalHours >= 1 ? 98 : TimerBubbleWidth;
+        _timerBubbleWidth.Target = total.TotalHours >= 1 ? 88 : TimerBubbleWidth;
         _timerBubbleWidth.Snap(_timerBubbleWidth.Target);
         BigTimerLabel.Text = "Таймер · " + DescribeDuration(total);
         _panel = Panel.None;
@@ -130,7 +130,7 @@ public partial class MainWindow
         }
 
         double share = _countdown.RemainingShare;
-        double targetW = left.TotalHours >= 1 ? 98 : TimerBubbleWidth;
+        double targetW = left.TotalHours >= 1 ? 88 : TimerBubbleWidth;
         if (_timerBubbleWidth.Target != targetW)
         {
             _timerBubbleWidth.Target = targetW;
@@ -320,6 +320,9 @@ public partial class MainWindow
             }
         }
 
+        TimerSetView.Height = _clockMode == 0 ? 258 : _clockMode == 1 ? 212 : 296;
+        if (_view == View.TimerSet) UpdateTargets();
+
         SolidColorBrush[] tabColors = [_orange, StopwatchBlue, _green];
         if (!_countdown.IsActive)
         {
@@ -354,7 +357,7 @@ public partial class MainWindow
 
         if (IsStopwatchActive)
         {
-            double targetW = e.TotalHours >= 1 ? 98 : StopwatchBubbleWidth;
+            double targetW = e.TotalHours >= 1 ? 88 : StopwatchBubbleWidth;
             if (_stopwatchBubbleWidth.Target != targetW)
             {
                 _stopwatchBubbleWidth.Target = targetW;
